@@ -90,7 +90,7 @@ export function Field({
           )}
         >
           {label}
-          {required && <span className="text-primary">*</span>}
+          {required && <span>*</span>}
           {info && <InfoTip label={label} text={info} />}
         </Label>
         <div className="min-w-0 flex-1 text-right has-[.glass-btn]:text-left has-[[data-menu-pill]]:!text-right has-[textarea]:text-left">
@@ -126,7 +126,7 @@ export function Field({
           )}
         >
           {label}
-          {required && <span className="ml-0.5 text-primary">*</span>}
+          {required && <span className="ml-0.5">*</span>}
         </Label>
         {info && <InfoTip label={label} text={info} />}
       </div>
