@@ -627,6 +627,30 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 input[type="date"]::-webkit-date-and-time-value {
   text-align: left;
 }
+/* A number answer in an iOS-style row ends close to its clear cross: the spin buttons Chrome keeps
+   room for at the end of the box are removed, so the digits end where the padding says. */
+.ios-row input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.ios-row input[type="number"]::-webkit-inner-spin-button,
+.ios-row input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+/* iPhone Safari draws a date input itself and keeps its box as it is; only the text inside is
+   pushed to the right, so a date sits at the right like every other answer. (The size and display of
+   the box are left alone there on purpose.) */
+@supports (-webkit-touch-callout: none) {
+  .ios-row input[type="date"],
+  input[type="date"].ios-date {
+    text-align: right;
+  }
+  .ios-row input[type="date"]::-webkit-date-and-time-value,
+  input[type="date"].ios-date::-webkit-date-and-time-value {
+    text-align: right;
+  }
+}
 /* A date answer in an iOS-style row sits at the right, like every other answer: no calendar glyph,
    the value pushed to the end and kept the same small distance from the clear cross as a typed
    answer. Chrome only: iOS Safari draws a date input itself and is left exactly as it was, since
