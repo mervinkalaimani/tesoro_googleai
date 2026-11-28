@@ -1036,7 +1036,7 @@ export function CatalogFormDialog({
               className="flex-1 gap-1.5 text-rose-600 hover:bg-rose-500/10 hover:text-rose-600 max-sm:h-12 max-sm:min-w-0 max-sm:basis-0 max-sm:border-transparent max-sm:bg-muted dark:text-rose-400"
             >
               <Trash2 className="size-4" />
-              Remove
+              Delete
             </Button>
           )}
         </div>
