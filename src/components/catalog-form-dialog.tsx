@@ -1005,37 +1005,41 @@ export function CatalogFormDialog({
           />
         </div>
       )}
-      <Button
-        type="submit"
-        size="lg"
-        disabled={saving || (isNew && duplicates.length > 0 && !confirmNotDuplicate)}
-        className="w-full justify-between font-semibold"
-      >
-        {isNew ? "Add casting" : "Save changes"}
-        {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-      </Button>
-      <div className="flex gap-2">
+      {/* On a phone the buttons sit side by side, as on Update car: Cancel (and Remove) on the left,
+          the main action on the right. */}
+      <div className="flex flex-col gap-2 max-sm:flex-row max-sm:gap-3">
         <Button
-          type="button"
-          variant="outline"
-          className="flex-1"
-          onClick={onClose}
-          disabled={saving}
+          type="submit"
+          size="lg"
+          disabled={saving || (isNew && duplicates.length > 0 && !confirmNotDuplicate)}
+          className="w-full justify-between font-semibold max-sm:order-last max-sm:h-12 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 max-sm:basis-0 max-sm:justify-center max-sm:gap-2"
         >
-          Cancel
+          {isNew ? "Add casting" : "Save changes"}
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
         </Button>
-        {!isNew && effectiveCanDelete && onDelete && (
+        <div className="flex gap-2 max-sm:contents">
           <Button
             type="button"
             variant="outline"
-            onClick={onDelete}
+            className="flex-1 max-sm:h-12 max-sm:min-w-0 max-sm:basis-0 max-sm:border-transparent max-sm:bg-muted"
+            onClick={onClose}
             disabled={saving}
-            className="flex-1 gap-1.5 text-rose-600 hover:bg-rose-500/10 hover:text-rose-600 dark:text-rose-400"
           >
-            <Trash2 className="size-4" />
-            Remove
+            Cancel
           </Button>
-        )}
+          {!isNew && effectiveCanDelete && onDelete && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onDelete}
+              disabled={saving}
+              className="flex-1 gap-1.5 text-rose-600 hover:bg-rose-500/10 hover:text-rose-600 max-sm:h-12 max-sm:min-w-0 max-sm:basis-0 max-sm:border-transparent max-sm:bg-muted dark:text-rose-400"
+            >
+              <Trash2 className="size-4" />
+              Remove
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -1220,7 +1224,9 @@ export function CatalogFormDialog({
                 e.preventDefault();
                 void save();
               }}
-              className="flex min-h-0 w-full min-w-0 max-w-full flex-1 flex-col overflow-x-hidden"
+              // On a phone the form reaches 12px into the dialog's padding and takes it back as its own, so
+              // the buttons' shadows and glow are drawn inside it instead of cut off at its edge.
+              className="flex min-h-0 w-full min-w-0 max-w-full flex-1 flex-col overflow-x-hidden max-sm:-mx-3 max-sm:w-[calc(100%+1.5rem)] max-sm:max-w-none max-sm:px-3"
             >
               <EditorShell
                 title={isNew ? "Add a casting" : "Update casting"}

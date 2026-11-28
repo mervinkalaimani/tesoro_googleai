@@ -261,7 +261,12 @@ export function EditorShell({
           two is ever on screen, and a portal to swap them between columns costs
           more than the markup it saves. */}
       <div
-        className={cn("shrink-0 space-y-2 border-t border-border/60 pt-3", summary && "lg:hidden")}
+        className={cn(
+          // On a phone the buttons clear the home bar, and the room under them lets their shadows
+          // fall inside the frame instead of being cut off along its edge.
+          "shrink-0 space-y-2 border-t border-border/60 pt-3 max-sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]",
+          summary && "lg:hidden",
+        )}
       >
         {alerts}
         {actions}

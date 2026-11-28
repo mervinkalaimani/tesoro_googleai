@@ -2803,7 +2803,9 @@ export function CarFormDialog({
         <IosFormProvider value={iosForm}>
           <form
             onSubmit={(e) => void handleSubmit(e)}
-            className="flex min-h-0 w-full min-w-0 max-w-full flex-1 flex-col overflow-x-hidden"
+            // On a phone the form reaches 12px into the dialog's padding and takes it back as its own, so
+            // the buttons' shadows and glow are drawn inside it instead of cut off at its edge.
+            className="flex min-h-0 w-full min-w-0 max-w-full flex-1 flex-col overflow-x-hidden max-sm:-mx-3 max-sm:w-[calc(100%+1.5rem)] max-sm:max-w-none max-sm:px-3"
           >
             <EditorShell
               title={mode === "add" ? "Add a car" : "Update car"}
