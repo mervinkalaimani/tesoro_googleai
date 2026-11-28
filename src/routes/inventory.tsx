@@ -743,7 +743,9 @@ function InventoryPage() {
             control on a narrower screen, where the chips wrap beneath it. */}
         {/* The frame the toolbar slides in. Opening the filters slides the chips down over
             it while the buttons slide out below: the same row, swapped, not a card. */}
-        <div className="relative overflow-hidden">
+        {/* Padded and pulled back by the same amount, so the glass buttons' shadows are drawn inside
+            the frame rather than cut off in a straight line along its edge. */}
+        <div className="relative -mx-3 -my-4 overflow-hidden px-3 py-4">
           {chipsCollapsed && (
             <div
               aria-hidden={!chipsOpen}
@@ -773,7 +775,8 @@ function InventoryPage() {
               {/* Status segment control: scrollable on mobile */}
               <div
                 ref={segmentRef}
-                className="flex flex-nowrap items-center min-w-0 overflow-x-auto overflow-y-hidden no-scrollbar"
+                // Padded and pulled back by the same amount, so the pills' shadows are drawn inside the scroller.
+                className="-mx-3 -my-4 flex min-w-0 flex-nowrap items-center overflow-x-auto overflow-y-hidden px-3 py-4 no-scrollbar"
               >
                 <CyclePill
                   separate="all"
@@ -1182,7 +1185,10 @@ function InventoryPage() {
                       {formatDayMonthYear(r.orderDate) || r.orderDate || "—"}
                     </td>
                     <td className="px-3 py-2.5 align-top tabular-nums text-muted-foreground whitespace-nowrap">
-                      {formatDayMonthYear(r.date || r.expectedDate) || r.date || r.expectedDate || "—"}
+                      {formatDayMonthYear(r.date || r.expectedDate) ||
+                        r.date ||
+                        r.expectedDate ||
+                        "—"}
                     </td>
                   </tr>
                 ))}
