@@ -1,5 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Car, Check, Link2, Loader2, Merge, Plus, ScanLine, Trash2, X, Lock } from "lucide-react";
+import {
+  CalendarDays,
+  Camera,
+  Car,
+  Check,
+  Link2,
+  Loader2,
+  Merge,
+  Package,
+  Plus,
+  ScanLine,
+  Tags,
+  Trash2,
+  X,
+  Lock,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import type { CatalogCar, ReleaseStatus } from "@/lib/catalog";
@@ -44,9 +59,12 @@ import {
   Field,
   FormSection,
   InfoTip,
+  IosCard,
   IosFormProvider,
 } from "@/components/form-parts";
+import { IosPicker } from "@/components/ios-field";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { RARITIES, type Rarity } from "@/lib/rarity";
 import { MultipackField } from "@/components/multipack-field";
 import { DuplicatesButton, DuplicatesDialog } from "@/components/duplicates-dialog";
 import { findDuplicates, matchPercent, needsCarNumber } from "@/lib/duplicate";
@@ -133,6 +151,8 @@ export function CatalogFormDialog({
   // For the person who added the car, they can edit all details but not delete the casting.
   // Admins can edit all details and delete the casting.
   const canEditAll = isAdmin || isCreator || isNew;
+  /** The phone form on an existing casting follows iOS Settings, as Update car does. */
+  const iosForm = !isNew && isMobile;
   const isImageOnly = !canEditAll;
   const effectiveCanDelete = isAdmin && canDelete;
 
@@ -905,28 +925,35 @@ export function CatalogFormDialog({
   }));
 
   /** The sections, as the rail beside the form lists them. */
+  /** How many required answers each section still lacks, for the badges on the phone's icon chips. */
+  const lacking = (ids: string[]) => missing().filter((m) => ids.includes(m.field)).length;
   const rail: RailItem[] = isImageOnly
     ? []
     : [
         {
           id: "identity",
           label: "Car details",
+          icon: Car,
+          count: lacking(["make", "model", "brand", "carNumber"]),
           status: identityBadge,
           tone: identityBadge === "not set" ? "warn" : "muted",
         },
         {
           id: "assortments",
           label: "Assortments",
+          icon: Tags,
+          count: lacking(["assortment", "mrp"]),
           status: assortmentsBadge,
           tone: form.assortment?.trim() ? "muted" : "warn",
         },
         {
           id: "multipack",
           label: "Multipack",
+          icon: Package,
           status: packBadge(isPack, declaredSize, members.length),
         },
-        { id: "release", label: "Release status", status: releaseBadge },
-        { id: "photo", label: "Photo", status: photoBadge },
+        { id: "release", label: "Release status", icon: CalendarDays, status: releaseBadge },
+        { id: "photo", label: "Photo", icon: Camera, status: photoBadge },
       ];
 
   /**
@@ -1187,7 +1214,7 @@ export function CatalogFormDialog({
             "max-sm:fixed max-sm:inset-0 max-sm:top-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:w-full max-sm:max-w-full max-sm:rounded-none max-sm:border-0 max-sm:p-3.5 max-sm:m-0",
           )}
         >
-          <IosFormProvider value={!isNew && isMobile}>
+          <IosFormProvider value={iosForm}>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -1261,7 +1288,13 @@ export function CatalogFormDialog({
                         </label>
                       </div>
                     )}
-                    <ThingsLeft items={thingsLeft} done="Every required field is in" />
+                    {/* On a phone what is missing is a count on the icon chips; only the all-clear is said. */}
+                    {(!iosForm || thingsLeft.length === 0) && (
+                      <ThingsLeft
+                        items={iosForm ? [] : thingsLeft}
+                        done="Every required field is in"
+                      />
+                    )}
                   </>
                 }
                 actions={actions}
@@ -1280,6 +1313,7 @@ export function CatalogFormDialog({
                   description="Make, model and the details that tell releases apart."
                   badge={identityBadge}
                   badgeTone={identityBadge === "not set" ? "warn" : "muted"}
+                  bare={iosForm}
                   open={showIdentity}
                   onToggle={() => setShowIdentity((v) => !v)}
                 >
@@ -1292,25 +1326,32 @@ export function CatalogFormDialog({
                     values={catalogueValues}
                     onChange={setCatalogueValue}
                     cars={cars}
-                    omit={["assortment"]}
+                    omit={iosForm ? ["assortment", "rarity"] : ["assortment"]}
                     disabled={isImageOnly}
                     errorFor={(k) => errorFor(k)}
                   />
 
-                  <div className="mt-3 border-t border-border/50 pt-3">
-                    <Field label="Display name">
-                      <ClearableInput
-                        disabled={isImageOnly}
-                        value={form.name || ""}
-                        onChange={(e) => set("name", e.target.value)}
-                        placeholder={autoName || "Make Model Variant"}
-                        aria-label="Display name"
-                      />
-                      <p className="pt-1 text-xs text-muted-foreground">
-                        Built from make, model and variant if you leave it blank.
-                      </p>
-                    </Field>
-                  </div>
+                  {(() => {
+                    const displayName = (
+                      <Field label="Display name">
+                        <ClearableInput
+                          disabled={isImageOnly}
+                          value={form.name || ""}
+                          onChange={(e) => set("name", e.target.value)}
+                          placeholder={autoName || "Make Model Variant"}
+                          aria-label="Display name"
+                        />
+                        <p className="pt-1 text-xs text-muted-foreground">
+                          Built from make, model and variant if you leave it blank.
+                        </p>
+                      </Field>
+                    );
+                    return iosForm ? (
+                      <IosCard>{displayName}</IosCard>
+                    ) : (
+                      <div className="mt-3 border-t border-border/50 pt-3">{displayName}</div>
+                    );
+                  })()}
                 </FormSection>
 
                 {/* One casting, every box it is sold in. Deliberately before
@@ -1328,6 +1369,22 @@ export function CatalogFormDialog({
                   <AssortmentHeader />
                   <div className="space-y-2">
                     <AssortmentRow
+                      // On the phone, Rarity sits under the assortment, above the price.
+                      between={
+                        iosForm ? (
+                          <Field
+                            label="Rarity"
+                            info="TH is a Treasure Hunt and STH a Super Treasure Hunt, both Hot Wheels'. Chase is every other brand's limited run. Normal is a regular car."
+                          >
+                            <SegmentControl<Rarity>
+                              disabled={isImageOnly}
+                              value={(form.rarity as Rarity) || "Normal"}
+                              onChange={(v) => setCatalogueValue("rarity", v)}
+                              options={RARITIES.map((r) => ({ value: r, label: r }))}
+                            />
+                          </Field>
+                        ) : undefined
+                      }
                       assortment={form.assortment || ""}
                       mrp={Number(form.mrp) || 0}
                       options={assortmentOptions(form.assortment || "")}
@@ -1383,9 +1440,13 @@ export function CatalogFormDialog({
                   {!isImageOnly && (
                     <Button
                       type="button"
-                      variant="outline"
+                      variant={iosForm ? "ghost" : "outline"}
                       size="sm"
-                      className="mt-2.5 gap-1.5"
+                      className={
+                        iosForm
+                          ? "h-11 w-full justify-start gap-3 rounded-none border-0 border-t border-border/60 bg-transparent px-4 text-[15px] font-normal text-primary"
+                          : "mt-2.5 gap-1.5"
+                      }
                       disabled={isPack || !form.brand}
                       onClick={() => setExtras((rows) => [...rows, { assortment: "", mrp: 0 }])}
                     >
@@ -1396,9 +1457,13 @@ export function CatalogFormDialog({
                   {!isImageOnly && isAdmin && (
                     <Button
                       type="button"
-                      variant="outline"
+                      variant={iosForm ? "ghost" : "outline"}
                       size="sm"
-                      className="ml-2 mt-2.5 gap-1.5"
+                      className={
+                        iosForm
+                          ? "h-11 w-full justify-start gap-3 rounded-none border-0 border-t border-border/60 bg-transparent px-4 text-[15px] font-normal text-primary"
+                          : "ml-2 mt-2.5 gap-1.5"
+                      }
                       disabled={isPack || !form.brand || linking}
                       onClick={() => setPicking(true)}
                       title="A box of this casting that is already in the catalogue under its own entry"
@@ -1471,24 +1536,34 @@ export function CatalogFormDialog({
 
                     {isPreOrder ? (
                       <Field label="Expected by">
-                        <Select
-                          disabled={isImageOnly}
-                          value={eta}
-                          onValueChange={(v) => set("expected_date", v)}
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder="Month and year" />
-                          </SelectTrigger>
-                          {/* Seven months, and the other seventeen are a scroll
+                        {iosForm ? (
+                          <IosPicker
+                            label="Expected by"
+                            placeholder="Month and year"
+                            value={eta}
+                            onChange={(v) => set("expected_date", v)}
+                            options={etaOptions}
+                          />
+                        ) : (
+                          <Select
+                            disabled={isImageOnly}
+                            value={eta}
+                            onValueChange={(v) => set("expected_date", v)}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Month and year" />
+                            </SelectTrigger>
+                            {/* Seven months, and the other seventeen are a scroll
                             away — the same list the car form shows. */}
-                          <SelectContent className="max-h-[242px]">
-                            {etaOptions.map((o) => (
-                              <SelectItem key={o.value} value={o.value}>
-                                {o.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                            <SelectContent className="max-h-[242px]">
+                              {etaOptions.map((o) => (
+                                <SelectItem key={o.value} value={o.value}>
+                                  {o.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
                         <p className="px-1 pt-1 text-xs text-muted-foreground">
                           Saved as the 1st of that month, which is where the calendar puts it.
                         </p>
@@ -1544,13 +1619,15 @@ export function CatalogFormDialog({
                     found photos fill the space to its right, the same as the
                     car form. A full-width frame put the suggestions below the
                     fold of the section. */}
-                  <CarPhotoField
-                    value={form.image_url || ""}
-                    onChange={(url) => set("image_url", url)}
-                    suggestions={imageSuggestions}
-                    searchQuery={webSearchWords}
-                    layout="split"
-                  />
+                  <div className={iosForm ? "p-4" : undefined}>
+                    <CarPhotoField
+                      value={form.image_url || ""}
+                      onChange={(url) => set("image_url", url)}
+                      suggestions={imageSuggestions}
+                      searchQuery={webSearchWords}
+                      layout="split"
+                    />
+                  </div>
                 </FormSection>
               </EditorShell>
             </form>
