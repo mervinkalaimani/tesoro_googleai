@@ -131,12 +131,26 @@ export function StatusUpdateDialog({
   const [payBalance, setPayBalance] = useState(true);
   /** Once the switch has been touched, changing status stops resetting it. */
   const [payTouched, setPayTouched] = useState(false);
+  /** For one car: how it stands on payment, which can be changed here whatever the status. */
+  const [payment, setPayment] = useState<"Paid" | "Partial" | "Pending">("Paid");
+  /** What has been paid so far, when the payment is partial. */
+  const [paidAmt, setPaidAmt] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   // Arriving or on its way usually means paid for; a pre-order usually not yet.
   useEffect(() => {
     if (!payTouched) setPayBalance(!isPreOrder(status));
+    // One car: a pre-order stays as it was paid (a deposit is a part payment); anything arriving or
+    // on its way defaults to settled. Either can be changed in the Payment row.
+    if (!payTouched && lead && !isBatch) {
+      const cost = lead.spent || 0;
+      const paid = lead.paid || 0;
+      const standing: "Paid" | "Partial" | "Pending" =
+        cost > 0 && paid >= cost ? "Paid" : paid > 0 ? "Partial" : "Pending";
+      setPayment(isPreOrder(status) ? standing : "Paid");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, payTouched]);
 
   // Reseed per car. Whatever the ISO row already knows is carried in rather
@@ -162,6 +176,7 @@ export function StatusUpdateDialog({
     setTransitInfo(car.transitInfo || "");
     setCarNumber(car.carNumber || "");
     setPayTouched(false);
+    setPaidAmt(car.paid ? String(car.paid) : "");
     setError("");
     setSaving(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -194,7 +209,16 @@ export function StatusUpdateDialog({
     : Math.max(num(spent) - paidSoFar(current, num(spent)), 0);
   /** Paid, balance and payment label for a car costing `cost`. */
   const money = (c: Diecast, cost: number) => {
-    const paid = payBalance ? cost : paidSoFar(c, cost);
+    // One car: the Payment row decides. An order of cars keeps its switch.
+    const paid = !isBatch
+      ? payment === "Paid"
+        ? cost
+        : payment === "Pending"
+          ? 0
+          : Math.min(num(paidAmt), cost)
+      : payBalance
+        ? cost
+        : paidSoFar(c, cost);
     const balance = Math.max(cost - paid, 0);
     return { paid, balance, payment: balance > 0 ? (paid > 0 ? "Partial" : "Pending") : "Paid" };
   };
@@ -498,28 +522,66 @@ export function StatusUpdateDialog({
                 )}
               </div>
 
-              {outstanding > 0 && (
+              {!isBatch ? (
                 <div className="space-y-1">
                   <IosGroup>
-                    <IosRow label="Pay balance">
-                      <Switch
-                        checked={payBalance}
-                        onCheckedChange={(v) => {
+                    <IosRow label="Payment">
+                      <IosPicker
+                        label="Payment"
+                        value={payment}
+                        onChange={(v) => {
                           setPayTouched(true);
-                          setPayBalance(v);
+                          setPayment(v as "Paid" | "Partial" | "Pending");
                         }}
-                        aria-label="Pay balance"
+                        options={[
+                          { value: "Paid", label: "Paid" },
+                          { value: "Partial", label: "Partly paid" },
+                          { value: "Pending", label: "Not paid" },
+                        ]}
                       />
                     </IosRow>
+                    {payment === "Partial" && (
+                      <IosRow label="Paid so far">
+                        <IosInput
+                          label="Paid so far"
+                          inputMode="decimal"
+                          placeholder="₹ paid so far"
+                          value={paidAmt}
+                          onChange={(v) => setPaidAmt(v.replace(/[^0-9.]/g, ""))}
+                        />
+                      </IosRow>
+                    )}
                   </IosGroup>
                   <p className="px-1 text-xs text-muted-foreground">
-                    {payBalance
-                      ? `Records ${inrFull(outstanding)} as paid, settling ${
-                          isBatch ? "every car in the order" : "the car"
-                        }.`
-                      : `${inrFull(outstanding)} stays outstanding.`}
+                    {payment === "Paid"
+                      ? `Records ${inrFull(num(spent))} as paid, settling the car.`
+                      : payment === "Partial"
+                        ? `${inrFull(Math.max(num(spent) - Math.min(num(paidAmt), num(spent)), 0))} stays outstanding.`
+                        : `${inrFull(num(spent))} stays outstanding.`}
                   </p>
                 </div>
+              ) : (
+                outstanding > 0 && (
+                  <div className="space-y-1">
+                    <IosGroup>
+                      <IosRow label="Pay balance">
+                        <Switch
+                          checked={payBalance}
+                          onCheckedChange={(v) => {
+                            setPayTouched(true);
+                            setPayBalance(v);
+                          }}
+                          aria-label="Pay balance"
+                        />
+                      </IosRow>
+                    </IosGroup>
+                    <p className="px-1 text-xs text-muted-foreground">
+                      {payBalance
+                        ? `Records ${inrFull(outstanding)} as paid, settling every car in the order.`
+                        : `${inrFull(outstanding)} stays outstanding.`}
+                    </p>
+                  </div>
+                )
               )}
             </>
           )}

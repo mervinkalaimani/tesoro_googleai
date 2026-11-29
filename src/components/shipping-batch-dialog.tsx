@@ -101,6 +101,8 @@ export function ShippingBatchDialog({
   const [newOrderDate, setNewOrderDate] = useState("");
   const [loadedOrderDate, setLoadedOrderDate] = useState("");
   const [newTransitInfo, setNewTransitInfo] = useState("");
+  /** Whether this update also marks every car in the order paid or unpaid. */
+  const [newPayment, setNewPayment] = useState<"keep" | "settle" | "clear">("keep");
   // The status the order is on now, and the one picked. Only a different pick is written.
   const [loadedStatus, setLoadedStatus] = useState("");
   const [newStatus, setNewStatus] = useState("");
@@ -233,6 +235,8 @@ export function ShippingBatchDialog({
     setNewOrderDate(placed);
     setLoadedOrderDate(placed);
     setNewTransitInfo("");
+    // Payment is never carried from one order, or one visit, to the next.
+    setNewPayment("keep");
     const current = normaliseStatus(String(first("status") ?? ""));
     setLoadedStatus(current);
     setNewStatus(current);
@@ -393,6 +397,7 @@ export function ShippingBatchDialog({
     }
     const changesFields =
       statusChanged ||
+      newPayment !== "keep" ||
       orderDateChanged ||
       Boolean(newExpectedDate) ||
       updateTransitInfo ||
@@ -410,6 +415,7 @@ export function ShippingBatchDialog({
     try {
       const updates: ShippingBatchUpdates = {};
       if (statusChanged) updates.status = newStatus;
+      if (newPayment !== "keep") updates.payment = newPayment;
       if (orderDateChanged) {
         updates.orderDate = newOrderDate;
       }
@@ -882,6 +888,18 @@ export function ShippingBatchDialog({
                           />
                         </div>
                       </div>
+                    </IosRow>
+                    <IosRow label="Payment">
+                      <IosPicker
+                        label="Payment"
+                        value={newPayment}
+                        onChange={(v) => setNewPayment(v as "keep" | "settle" | "clear")}
+                        options={[
+                          { value: "keep", label: "Leave as it is" },
+                          { value: "settle", label: "Mark all paid" },
+                          { value: "clear", label: "Mark all unpaid" },
+                        ]}
+                      />
                     </IosRow>
                   </IosGroup>
                   {/* Quick Date Presets */}
