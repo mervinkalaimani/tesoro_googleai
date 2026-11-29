@@ -2132,7 +2132,7 @@ export function CarFormDialog({
           onClick={() => setConfirmDelete(true)}
         >
           <Trash2 className="size-4" />
-          Delete
+          Remove
         </Button>
       </div>
     </div>
