@@ -12,8 +12,11 @@
  *   - colour         ← what follows the casting name in the maker's title,
  *                      only when the row has none
  *   - synced_at / synced_source ← so the app can show "Synced"
+ *   - maker_url      ← the car's product page on the maker's site
  *
- * It only touches rows that exist; it never adds cars. A row whose number
+ * A car on the site with no catalogue row gets one (make, model and year read
+ * from the maker's title), and a pre-order the site now calls released is
+ * marked released. A row whose number
  * finds nothing, or finds a product that does not agree, is left alone and
  * listed in the report. The report also keeps every old value, which is the
  * undo.
@@ -78,7 +81,7 @@ const norm = (s) =>
     .trim();
 
 /** The shape the rest of this script used when it read pages itself. */
-const found = (c) => c && { item: c.item, desc: c.title, second: c.images[1] ?? null };
+const found = (c) => c && { item: c.item, desc: c.title, second: c.images[1] ?? null, url: c.url };
 
 // The site lists a blister release as MGT01250-BL, and an event exclusive of
 // the same casting as -BL2. The plain number wins; -BL is the fallback;
@@ -144,7 +147,11 @@ for (const row of all) {
     continue;
   }
 
-  const patch = { synced_at: new Date().toISOString(), synced_source: SOURCE };
+  const patch = {
+    synced_at: new Date().toISOString(),
+    synced_source: SOURCE,
+    maker_url: found.url,
+  };
   if (found.second) patch.image_url = found.second;
   if (!row.car_number) patch.car_number = p.number;
   if (
@@ -175,10 +182,194 @@ for (const row of all) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Cars on the site with no catalogue row get one. Sets, accessories and event
+// exclusives (MGTS…, MGTAC…, …-BL2) are not cars and stay out. Make, model and
+// year are read from the maker's title; colour, type and assortment are left
+// for a person to fill in. The trigger on the table gives each row its id.
+const MAKES = [
+  "Alfa Romeo",
+  "Aston Martin",
+  "Land Rover",
+  "Range Rover",
+  "Mercedes-Benz",
+  "Mercedes-AMG",
+  "Red Bull Racing",
+  "Western Star",
+
+  "Abarth",
+  "AMC",
+  "AlphaTauri",
+  "Eunos",
+  "Mercedes-Maybach",
+  "Red Bull",
+  "Scania",
+  "Toleman",
+  "RB",
+  "Acura",
+  "Audi",
+  "Bentley",
+  "BMW",
+  "Bugatti",
+  "Cadillac",
+  "Chevrolet",
+  "Datsun",
+  "Dodge",
+  "Ducati",
+  "Ferrari",
+  "Ford",
+  "Honda",
+
+  "Hyundai",
+  "Isuzu",
+  "Jaguar",
+  "Kenworth",
+  "Lamborghini",
+  "Lancia",
+  "Lexus",
+  "Lincoln",
+  "Lotus",
+  "Mazda",
+  "McLaren",
+  "Mitsubishi",
+  "Nissan",
+  "Pagani",
+
+  "Peugeot",
+  "Porsche",
+  "Renault",
+  "RUF",
+  "Shelby",
+  "Subaru",
+  "Tesla",
+
+  "Toyota",
+
+  "Volkswagen",
+  "Volvo",
+];
+const isCar = (c) =>
+  /^MGT\d+(-BL)?$|^KHMG\d+$|^\d+\s*-\s*QZ/i.test(c.item) && !/\btent\b|figurine/i.test(c.title);
+/** Catalogue key of a site car: the same keys plan() makes from a row. */
+const siteKey = (c) => {
+  const q = /^(\d+)\s*-\s*QZ/i.exec(c.item);
+  if (q) return `Q${Number(q[1])}`;
+  return c.item.toUpperCase().replace(/-BL$/, "");
+};
+const rowKey = (r) => {
+  const p = plan(r);
+  return !p ? null : p.kind === "qube" ? `Q${Number(p.number)}` : p.itemNo;
+};
+
+function newRow(c) {
+  const name = c.title
+    // Qube's blurb, "[ China Exclusive ]" notes, LHD/RHD notes, and the
+    // film blurbs ("MINI GT proudly presents…", quotes) end the name.
+    .split(
+      /\s*QubeCarz™|\s*\[|\s+(?:LHD|RHD)\b|\s+MINI GT proudly|\s+[“"]|\s+Kaido House x MINI GT|\s+The\s|\s+Special model|\s+\/\/\//i,
+    )[0]
+    .replace(/^MGT\d+\s+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  // ponytail: the first make named in the title wins, and the model is the
+  // word after it; a person corrects the odd one in the catalogue.
+  let make = "";
+  let at = Infinity;
+  for (const m of MAKES) {
+    const i = name.search(new RegExp(`(?<![a-z])${m.replace(/[-]/g, "\\-")}(?![a-z])`, "i"));
+    if (i >= 0 && i < at) [make, at] = [m, i];
+  }
+  const model = make
+    ? (name
+        .slice(at + make.length)
+        .trim()
+        .split(" ")[0] ?? "")
+    : "";
+  const qube = /^(\d+)\s*-\s*QZ/i.exec(c.item);
+  return {
+    car_id: "",
+    brand: qube ? "Qube Carz" : "Mini GT",
+    make,
+    model,
+    name,
+    car_number: qube ? String(Number(qube[1])) : c.item.replace(/^MGT0*|-BL$/gi, ""),
+    year: /\b(19[3-9]\d|20[0-3]\d)\b/.exec(name)?.[1] ?? null,
+    release_status: /pre/i.test(c.status) ? "Pre Order" : "Released",
+    image_url: c.images[1] ?? c.images[0] ?? null,
+    maker_url: c.url,
+    synced_at: new Date().toISOString(),
+    synced_source: SOURCE,
+  };
+}
+
+if (!only) {
+  const have = new Set();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db
+      .from("tesoro_car_catalog")
+      .select("brand,car_number")
+      .in("brand", ["Mini GT", "Qube Carz"])
+      .range(from, from + 999);
+    if (error) throw error;
+    data.forEach((r) => have.add(rowKey(r)));
+    if (data.length < 1000) break;
+  }
+  report.added = [];
+  for (const c of api.cars.filter(isCar).sort((a, b) => a.item.length - b.item.length)) {
+    const k = siteKey(c);
+    if (have.has(k)) continue; // already there, or its -BL twin was just added
+    have.add(k);
+    if (report.added.length >= limit) break;
+    const row = newRow(c);
+    report.added.push({ item: c.item, ...row });
+    if (apply) {
+      const { error } = await db.from("tesoro_car_catalog").insert(row);
+      if (error) {
+        report.added.pop();
+        report.skipped.push({ car_id: "", name: row.name, why: `add failed: ${error.message}` });
+      }
+    }
+  }
+
+  // Rows synced before the product link was kept get it now, and nothing else.
+  const byKey = new Map(api.cars.filter(isCar).map((c) => [siteKey(c), c]));
+  const { data: linkless, error: le } = await db
+    .from("tesoro_car_catalog")
+    .select("car_id,brand,car_number")
+    .in("brand", ["Mini GT", "Qube Carz"])
+    .eq("synced_source", SOURCE)
+    .is("maker_url", null);
+  if (le) throw le;
+  report.linked = [];
+  for (const r of linkless) {
+    const c = byKey.get(rowKey(r));
+    if (!c) continue;
+    report.linked.push(r.car_id);
+    if (apply)
+      await db.from("tesoro_car_catalog").update({ maker_url: c.url }).eq("car_id", r.car_id);
+  }
+
+  // A pre-order the site now calls released is released in the catalogue too.
+  const released = new Set(api.cars.filter((c) => c.status === "Released").map(siteKey));
+  const { data: pre } = await db
+    .from("tesoro_car_catalog")
+    .select("car_id,brand,name,car_number")
+    .in("brand", ["Mini GT", "Qube Carz"])
+    .eq("synced_source", SOURCE)
+    .eq("release_status", "Pre Order");
+  report.released = (pre ?? []).filter((r) => released.has(rowKey(r))).map((r) => r.car_id);
+  if (apply && report.released.length)
+    await db
+      .from("tesoro_car_catalog")
+      .update({ release_status: "Released" })
+      .in("car_id", report.released);
+}
+
 const file = `sync-report-${apply ? "applied" : "dry-run"}.json`;
 writeFileSync(file, JSON.stringify(report, null, 2));
 const noPhoto = report.updated.filter((u) => u.noSecondImage).length;
 console.log(
   `${report.updated.length} ${apply ? "updated" : "would update"} (${noPhoto} without a second picture), ` +
-    `${report.skipped.length} skipped. Report: ${file}`,
+    `${report.skipped.length} skipped, ${report.added?.length ?? 0} ${apply ? "added" : "would add"}, ` +
+    `${report.released?.length ?? 0} pre-orders now released, ${report.linked?.length ?? 0} given their product link. Report: ${file}`,
 );

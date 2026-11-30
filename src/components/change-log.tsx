@@ -72,6 +72,7 @@ const LABEL: Record<string, string> = {
   release_status: "Release status",
   synced_at: "Checked on",
   synced_source: "Verified by",
+  maker_url: "Maker's page",
   expected_date: "Expected on",
   "Car Rating": "Car rating",
   "Card Rating": "Card rating",
@@ -390,6 +391,20 @@ export function ChangeLog({
         <>
           {who} {verb(act)} {noun(e)}
           {itemName(e)}
+        </>
+      );
+    }
+    // ponytail: only the maker-site job adds catalogue entries with nobody
+    // signed in, so an actor-less catalogue add is a fetched car. Mark it in
+    // the log row itself if another background job starts adding entries.
+    if (e.action === "add" && e.source === "catalogue" && !e.actor_id && !e.actor_name) {
+      return single ? (
+        <>
+          Added by <Bold>fetching the car</Bold>
+        </>
+      ) : (
+        <>
+          {itemName(e)} added to the catalogue by <Bold>fetching the car</Bold>
         </>
       );
     }
