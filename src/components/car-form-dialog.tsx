@@ -62,6 +62,8 @@ import { catalogColours } from "@/lib/catalog";
 import { ensureAssortment } from "@/lib/assortments";
 import { catalogCarToCatalogueCar } from "@/lib/catalog";
 import { catalogCarToDiecast, diecastToCatalogCar, type CatalogCar } from "@/lib/catalog";
+import { setMates, setOf } from "@/lib/catalog-set";
+import { SetMatesField } from "@/components/set-mates-field";
 import { CarPhotoField } from "@/components/car-photo-field";
 import { MultipackField } from "@/components/multipack-field";
 import { isPackAssortment, packFromAssortment } from "@/lib/pack-assortments";
@@ -1071,6 +1073,7 @@ export function CarFormDialog({
   );
   const yearOptions = useMemo(() => yearOptionsFor(cars), [cars]);
   const caseOptions = useMemo(() => optionsFor("caseNumber", cars), [cars]);
+
   const colourOptions = useMemo(() => optionsFor("colour", cars), [cars]);
   const typeOptions = useMemo(() => optionsFor("type", cars), [cars]);
   const brandOptions = useMemo(() => optionsFor("brand", cars), [cars]);
@@ -1199,6 +1202,45 @@ export function CarFormDialog({
     form.variant,
     form.colour,
   ]);
+
+  // The set this casting comes in, and who else is in it — Add only. The
+  // catalogue entry speaks first; a casting it has never heard of is read from
+  // what has been typed.
+  const [pickedMates, setPickedMates] = useState<string[]>([]);
+  const [showSet, setShowSet] = useState(true);
+  const thisSet = useMemo(
+    () =>
+      mode !== "add"
+        ? null
+        : setOf(
+            existingCatalogMatch ?? {
+              brand: form.brand,
+              series: form.series,
+              sub_series: form.subSeries,
+              expected_date: isOpenOrder(form.status) ? form.expectedDate : "",
+            },
+          ),
+    [
+      mode,
+      existingCatalogMatch,
+      form.brand,
+      form.series,
+      form.subSeries,
+      form.status,
+      form.expectedDate,
+    ],
+  );
+  const setMatesList = useMemo(
+    () => (thisSet ? setMates(catalog, thisSet, existingCatalogMatch) : []),
+    [catalog, thisSet, existingCatalogMatch],
+  );
+  const ownedIds = useMemo(
+    () => new Set(cars.map((c) => (c.catalogId || "").toUpperCase()).filter(Boolean)),
+    [cars],
+  );
+  // Another set, another list of ticks.
+  const setKey = thisSet?.key ?? "";
+  useEffect(() => setPickedMates([]), [setKey]);
 
   /**
    * A casting chosen by hand, which beats both the row's own entry and anything
@@ -1654,6 +1696,13 @@ export function CarFormDialog({
       });
 
     const orderMonth = deriveMonth(orderDate);
+    // The set's other cars you ticked, and the Case / Mix that ties them all
+    // together: the one typed, else the set's own name.
+    const setPicks =
+      mode === "add" && thisSet
+        ? setMatesList.filter((m) => pickedMates.includes(m.car.car_id)).map((m) => m.car)
+        : [];
+    const setMark = setPicks.length && thisSet ? thisSet.label : "";
     // `date` is the day the car *arrived*, and now that expectedDate has a
     // column of its own it stops standing in for it. A pre-order given an
     // arrival date reads as delivered to everything downstream: the shipping ID
@@ -1702,7 +1751,7 @@ export function CarFormDialog({
       series: form.series.trim(),
       subSeries: form.subSeries.trim(),
       carNumber: form.carNumber.trim(),
-      caseNumber: form.caseNumber.trim() || undefined,
+      caseNumber: form.caseNumber.trim() || setMark || undefined,
       brand,
       assortment,
       size: form.size.trim() || "1:64",
@@ -1863,6 +1912,39 @@ export function CarFormDialog({
         toast.success(`Added the ${inside.length} cars inside the pack too`);
       }
     }
+    // The rest of the set that came with it: same seller, dates and status, the
+    // same discount on each one's own price, and the same Case / Mix so they stay
+    // together afterwards.
+    if (mode === "add" && setPicks.length) {
+      const ratio = saved.mrp > 0 ? saved.spent / saved.mrp : 1;
+      const rest = setPicks.map((entry): Diecast => {
+        const cost = iso ? 0 : Math.round((Number(entry.mrp) || 0) * ratio) || saved.spent;
+        const paidFor = saved.payment === "Paid" ? cost : 0;
+        return {
+          ...makeBlankCar(),
+          ...catalogCarToDiecast(entry),
+          id: "",
+          catalogId: entry.car_id,
+          caseNumber: saved.caseNumber,
+          spent: cost,
+          mrp: Number(entry.mrp) || 0,
+          payment: saved.payment,
+          paid: paidFor,
+          balance: Math.max(0, cost - paidFor),
+          seller: saved.seller,
+          status: saved.status,
+          orderDate: saved.orderDate,
+          orderMonth: saved.orderMonth,
+          expectedDate: saved.expectedDate,
+          date: saved.date,
+          month: saved.month,
+        };
+      });
+      bulkAddCars(rest);
+      toast.success(
+        `Added the ${rest.length} other ${rest.length === 1 ? "car" : "cars"} in the set too`,
+      );
+    }
     onSaved?.(saved);
 
     // The car is saved; the draft has nothing left to protect.
@@ -1977,6 +2059,18 @@ export function CarFormDialog({
       icon: Package,
       status: packBadge(isPack, packSize, packList.length),
     },
+    ...(thisSet && setMatesList.length > 0
+      ? [
+          {
+            id: "set",
+            label: "Set",
+            icon: Layers,
+            status: pickedMates.length
+              ? `${pickedMates.length} more`
+              : `${setMatesList.length} in set`,
+          } satisfies RailItem,
+        ]
+      : []),
     {
       id: "seller",
       label: "Seller & payment",
@@ -2390,6 +2484,33 @@ export function CarFormDialog({
               : "The box is shared with everyone who owns one, so it is edited in the catalogue rather than here."}
         </p>
       </FormSection>
+
+      {/* The rest of the set, when the casting comes in one. Only offered while
+          adding: each tick is another car filed in the same go. */}
+      {thisSet && setMatesList.length > 0 && (
+        <FormSection
+          id="set"
+          title="Set"
+          description="Other cars that come out with this one."
+          badge={
+            pickedMates.length ? `${pickedMates.length} more` : `${setMatesList.length} in set`
+          }
+          bare={iosForm}
+          open={showSet}
+          onToggle={() => setShowSet((v) => !v)}
+        >
+          <SetMatesField
+            label={thisSet.label}
+            mates={setMatesList}
+            picked={pickedMates}
+            onChange={setPickedMates}
+            owned={ownedIds}
+            mark={form.caseNumber}
+            onMark={(v) => set("caseNumber", v)}
+            markOptions={caseOptions}
+          />
+        </FormSection>
+      )}
 
       {/* The purchase. Open by default: every required field on this
                   step is in here, and shut it would be a form that looks

@@ -998,7 +998,7 @@ const collectorNumber = (c: CatalogCar) => (brandUsesCarNumber(c.brand) ? norm(c
  * always honoured it. This did not, so detaching a box took it off the
  * catalogue's card and left it on the details page, grouped as before.
  */
-const sameCasting = (a: CatalogCar, b: CatalogCar): boolean => {
+export const sameCasting = (a: CatalogCar, b: CatalogCar): boolean => {
   if (a.standalone || b.standalone) return false;
   if (norm(a.brand) !== norm(b.brand)) return false;
   if (norm(a.make) !== norm(b.make) || norm(a.model) !== norm(b.model)) return false;
