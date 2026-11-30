@@ -305,6 +305,21 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
       statuses: [...new Set(cars.map((c) => normaliseStatus(c.status)))],
     }));
   };
+  /** How many of a seller's orders are in each status; an order with mixed cars counts in each. */
+  const statusCounts = (orders: { statuses: string[] }[]) => {
+    const n = new Map<string, number>();
+    for (const o of orders) for (const st of o.statuses) n.set(st, (n.get(st) ?? 0) + 1);
+    return [...n.entries()];
+  };
+  const countedPills = (orders: { statuses: string[] }[]) => (
+    <div className="flex flex-wrap gap-1">
+      {statusCounts(orders).map(([st, n]) => (
+        <span key={st} className={cn("rounded-full px-2 py-0.5", styleFor(st))}>
+          {st} {n}
+        </span>
+      ))}
+    </div>
+  );
   /** The button at the end of an order or a car. */
   const act = (label: string, onClick: () => void) => (
     <button
@@ -493,7 +508,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                   {sortTh("name", view === "order" ? "Order ID" : "Seller")}
                   {view === "order" && sortTh("seller", "Seller")}
                   {sortTh("cars", "Cars", num)}
-                  {sortTh("status", "Status")}
+                  {sortTh("status", "Order status")}
                   {sortTh("cost", "Cost", num)}
                   {sortTh("paid", "Paid", num)}
                   {sortTh("balance", "Balance", num)}
@@ -533,7 +548,9 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                           <td className={cn(td, "text-muted-foreground")}>{g.seller || "—"}</td>
                         )}
                         <td className={cn(td, num)}>{g.list.length}</td>
-                        <td className={td}>{pills(g.statuses)}</td>
+                        <td className={td}>
+                          {view === "seller" ? countedPills(orders) : pills(g.statuses)}
+                        </td>
                         <td className={cn(td, num)}>{inrFull(sum(g.list, cost))}</td>
                         <td className={cn(td, num)}>{inrFull(sum(g.list, paid))}</td>
                         <td className={cn(td, num)}>{inrFull(sum(g.list, balance))}</td>
@@ -543,7 +560,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                           {view === "order" ? updateOrder(g.key) : null}
                         </td>
                       </tr>
-                      {isOpen && view === "order" && g.list.map((c, i) => carRow(c, i, "pl-7"))}
+                      {isOpen && view === "order" && g.list.map((c, i) => carRow(c, i, "!pl-10"))}
                       {isOpen &&
                         view === "seller" &&
                         orders.map((o) => {
@@ -555,7 +572,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                                 onClick={() => setOpenOrder(orderOpen ? null : key)}
                                 className={cn(row, "bg-muted/30")}
                               >
-                                <td className={cn(td, "pl-7 font-medium")}>
+                                <td className={cn(td, "!pl-10 font-medium")}>
                                   <button
                                     type="button"
                                     aria-expanded={orderOpen}
@@ -580,7 +597,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                                 </td>
                                 <td className={cn(td, "text-right")}>{updateOrder(o.id)}</td>
                               </tr>
-                              {orderOpen && o.cars.map((c, i) => carRow(c, i, "pl-12"))}
+                              {orderOpen && o.cars.map((c, i) => carRow(c, i, "!pl-16"))}
                             </Fragment>
                           );
                         })}
@@ -660,11 +677,23 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                           {view === "order" && g.seller ? `${g.seller} · ` : ""}
                           {g.list.length} car{g.list.length === 1 ? "" : "s"} · {range(g.list)}
                         </span>
-                        {g.statuses.map((st) => (
-                          <span key={st} className={cn("rounded-full px-1.5 py-px", styleFor(st))}>
-                            {st}
-                          </span>
-                        ))}
+                        {view === "seller"
+                          ? statusCounts(orders).map(([st, n]) => (
+                              <span
+                                key={st}
+                                className={cn("rounded-full px-1.5 py-px", styleFor(st))}
+                              >
+                                {st} {n}
+                              </span>
+                            ))
+                          : g.statuses.map((st) => (
+                              <span
+                                key={st}
+                                className={cn("rounded-full px-1.5 py-px", styleFor(st))}
+                              >
+                                {st}
+                              </span>
+                            ))}
                       </div>
                     </div>
                     <Owed cost={sum(g.list, cost)} bal={sum(g.list, balance)} />
@@ -688,7 +717,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                               type="button"
                               aria-expanded={orderOpen}
                               onClick={() => setOpenOrder(orderOpen ? null : key)}
-                              className="flex w-full cursor-pointer items-center justify-between gap-3 py-2.5 pl-7 pr-4 text-left"
+                              className="flex w-full cursor-pointer items-center justify-between gap-3 py-2.5 pl-8 pr-4 text-left"
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1 font-medium">
