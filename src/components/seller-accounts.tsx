@@ -1,7 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from "lucide-react";
 import { useCarDrawer } from "@/components/car-details-drawer";
-import { GroupActionButtons, GroupActionsMenu } from "@/components/group-actions";
 import { useApp } from "@/lib/store";
 import {
   DropdownMenu,
@@ -146,7 +145,7 @@ function PhoneCar({ c, onOpen }: { c: Diecast; onOpen: () => void }) {
  * month, next month's. A car with no expected date is not here.
  */
 export function SellerAccounts({ cars }: { cars: Diecast[] }) {
-  const { open: openCar } = useCarDrawer();
+  const { open: openCar, openBatch, openStatus } = useCarDrawer();
   const [view, setView] = useState<View>("seller");
   const { carsDueTotal: total } = useApp();
   /** Cars due in months that have gone, loaded on request. */
@@ -162,6 +161,8 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
     );
   /** The seller or order whose cars are showing: one at a time. */
   const [openKey, setOpenKey] = useState<string | null>(null);
+  /** On the seller view, the order inside the open seller whose cars are showing. */
+  const [openOrder, setOpenOrder] = useState<string | null>(null);
   const pick = (v: View) => {
     setSort(null);
     setOpenKey(null);
@@ -291,6 +292,63 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
     "sticky top-0 z-10 [background:color-mix(in_oklab,var(--primary)_var(--gt,0%),var(--background))] px-2 py-2.5 font-normal text-muted-foreground";
   const td = "px-2 py-2.5";
   const num = "text-right tabular-nums";
+  /** A seller's cars as their orders, newest order first as the cars came. */
+  const ordersOf = (list: Diecast[]) => {
+    const by = new Map<string, Diecast[]>();
+    for (const c of list) {
+      const k = (c.orderId || "").trim();
+      by.set(k, [...(by.get(k) ?? []), c]);
+    }
+    return [...by.entries()].map(([id, cars]) => ({
+      id,
+      cars,
+      statuses: [...new Set(cars.map((c) => normaliseStatus(c.status)))],
+    }));
+  };
+  /** The button at the end of an order or a car. */
+  const act = (label: string, onClick: () => void) => (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      className="cursor-pointer whitespace-nowrap rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-muted"
+    >
+      {label}
+    </button>
+  );
+  const updateOrder = (id: string) =>
+    id && id !== "—" ? act("Update order", () => openBatch(id, "orderId")) : null;
+  const updateStatus = (c: Diecast) => act("Update status", () => openStatus([c]));
+  /** A car inside an open order: its own row, with Update status at the end. */
+  const carRow = (c: Diecast, i: number, pad: string) => (
+    <tr key={c.id ?? i} onClick={() => openCar(c)} className={cn(row, "bg-muted/30")}>
+      <td className={cn(td, "max-w-[16rem]", pad)}>
+        <div className="flex items-center gap-2.5">
+          <div className="size-10 shrink-0 overflow-hidden rounded-md bg-muted">
+            {c.imageUrl && (
+              <img src={c.imageUrl} alt="" loading="lazy" className="size-full object-cover" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <div className="truncate">{c.name}</div>
+            <div className="truncate text-muted-foreground">
+              {[c.brand, c.carNumber].filter(Boolean).join(" · ")}
+            </div>
+          </div>
+        </div>
+      </td>
+      {view === "order" && <td className={cn(td, "text-muted-foreground")}>{c.seller || "—"}</td>}
+      <td className={td} />
+      <td className={td}>{pills([normaliseStatus(c.status)])}</td>
+      <td className={cn(td, num)}>{inrFull(cost(c))}</td>
+      <td className={cn(td, num)}>{inrFull(paid(c))}</td>
+      <td className={cn(td, num)}>{inrFull(balance(c))}</td>
+      <td className={cn(td, num)}>{dayOf(c)}</td>
+      <td className={cn(td, "text-right")}>{updateStatus(c)}</td>
+    </tr>
+  );
   const foot =
     "sticky bottom-0 z-10 border-t border-border [background:color-mix(in_oklab,var(--primary)_var(--gb,0%),var(--background))] font-medium";
   const pills = (statuses: string[]) => (
@@ -391,6 +449,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                   {sortTh("paid", "Paid", num)}
                   {sortTh("balance", "Balance", num)}
                   {sortTh("due", "Expected", num)}
+                  <th className={th} aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
@@ -408,6 +467,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                     <td className={cn(td, num)}>{inrFull(paid(c))}</td>
                     <td className={cn(td, num)}>{inrFull(balance(c))}</td>
                     <td className={cn(td, num)}>{dayOf(c)}</td>
+                    <td className={cn(td, "text-right")}>{updateStatus(c)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -421,6 +481,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                     <td className={cn(td, foot, num)}>{inrFull(sum(m.list, paid))}</td>
                     <td className={cn(td, foot, num)}>{inrFull(sum(m.list, balance))}</td>
                     <td className={cn(td, foot, num, "whitespace-nowrap")}>{range(m.list)}</td>
+                    <td className={cn(td, foot)} />
                   </tr>
                 </tfoot>
               )}
@@ -443,9 +504,16 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
               <tbody>
                 {groupRows.map((g) => {
                   const isOpen = openKey === g.key;
+                  const orders = view === "seller" ? ordersOf(g.list) : [];
                   return (
                     <Fragment key={g.key}>
-                      <tr onClick={() => setOpenKey(isOpen ? null : g.key)} className={row}>
+                      <tr
+                        onClick={() => {
+                          setOpenKey(isOpen ? null : g.key);
+                          setOpenOrder(null);
+                        }}
+                        className={row}
+                      >
                         <td className={cn(td, "font-medium")}>
                           <button
                             type="button"
@@ -470,53 +538,52 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                         <td className={cn(td, num)}>{inrFull(sum(g.list, paid))}</td>
                         <td className={cn(td, num)}>{inrFull(sum(g.list, balance))}</td>
                         <td className={cn(td, num, "whitespace-nowrap")}>{range(g.list)}</td>
-                        <td className={cn(td, "w-9 text-right")}>
-                          <GroupActionsMenu
-                            cars={g.list}
-                            id={view === "order" ? g.key : undefined}
-                            seller={view === "seller" ? g.key : g.seller}
-                          />
+                        {/* A seller has no button of its own: its orders do. */}
+                        <td className={cn(td, "text-right")}>
+                          {view === "order" ? updateOrder(g.key) : null}
                         </td>
                       </tr>
+                      {isOpen && view === "order" && g.list.map((c, i) => carRow(c, i, "pl-7"))}
                       {isOpen &&
-                        g.list.map((c, i) => (
-                          <tr
-                            key={c.id ?? i}
-                            onClick={() => openCar(c)}
-                            className={cn(row, "bg-muted/30")}
-                          >
-                            <td className={cn(td, "max-w-[16rem] pl-7")}>
-                              <div className="flex items-center gap-2.5">
-                                <div className="size-10 shrink-0 overflow-hidden rounded-md bg-muted">
-                                  {c.imageUrl && (
-                                    <img
-                                      src={c.imageUrl}
-                                      alt=""
-                                      loading="lazy"
-                                      className="size-full object-cover"
+                        view === "seller" &&
+                        orders.map((o) => {
+                          const key = `${g.key}|${o.id}`;
+                          const orderOpen = openOrder === key;
+                          return (
+                            <Fragment key={key}>
+                              <tr
+                                onClick={() => setOpenOrder(orderOpen ? null : key)}
+                                className={cn(row, "bg-muted/30")}
+                              >
+                                <td className={cn(td, "pl-7 font-medium")}>
+                                  <button
+                                    type="button"
+                                    aria-expanded={orderOpen}
+                                    className={cn(link, "inline-flex items-center gap-1")}
+                                  >
+                                    <span className="truncate">{o.id || "No order ID"}</span>
+                                    <ChevronRight
+                                      className={cn(
+                                        "size-3.5 shrink-0 text-muted-foreground transition-transform",
+                                        orderOpen && "rotate-90",
+                                      )}
                                     />
-                                  )}
-                                </div>
-                                <div className="min-w-0">
-                                  <div className="truncate">{c.name}</div>
-                                  <div className="truncate text-muted-foreground">
-                                    {[c.brand, c.carNumber].filter(Boolean).join(" · ")}
-                                  </div>
-                                </div>
-                              </div>
-                            </td>
-                            {view === "order" && (
-                              <td className={cn(td, "text-muted-foreground")}>{c.seller || "—"}</td>
-                            )}
-                            <td className={td} />
-                            <td className={td}>{pills([normaliseStatus(c.status)])}</td>
-                            <td className={cn(td, num)}>{inrFull(cost(c))}</td>
-                            <td className={cn(td, num)}>{inrFull(paid(c))}</td>
-                            <td className={cn(td, num)}>{inrFull(balance(c))}</td>
-                            <td className={cn(td, num)}>{dayOf(c)}</td>
-                            <td className={td} />
-                          </tr>
-                        ))}
+                                  </button>
+                                </td>
+                                <td className={cn(td, num)}>{o.cars.length}</td>
+                                <td className={td}>{pills(o.statuses)}</td>
+                                <td className={cn(td, num)}>{inrFull(sum(o.cars, cost))}</td>
+                                <td className={cn(td, num)}>{inrFull(sum(o.cars, paid))}</td>
+                                <td className={cn(td, num)}>{inrFull(sum(o.cars, balance))}</td>
+                                <td className={cn(td, num, "whitespace-nowrap")}>
+                                  {range(o.cars)}
+                                </td>
+                                <td className={cn(td, "text-right")}>{updateOrder(o.id)}</td>
+                              </tr>
+                              {orderOpen && o.cars.map((c, i) => carRow(c, i, "pl-12"))}
+                            </Fragment>
+                          );
+                        })}
                     </Fragment>
                   );
                 })}
@@ -551,15 +618,31 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
         )}
       >
         {view === "car"
-          ? carRows.map((c, i) => <PhoneCar key={c.id ?? i} c={c} onOpen={() => openCar(c)} />)
+          ? carRows.map((c, i) => (
+              <div key={c.id ?? i}>
+                <PhoneCar c={c} onOpen={() => openCar(c)} />
+                <div className="px-4 pb-2.5 text-right">{updateStatus(c)}</div>
+              </div>
+            ))
           : groupRows.map((g) => {
               const isOpen = openKey === g.key;
+              const orders = view === "seller" ? ordersOf(g.list) : [];
+              /** A car with Update status under it, at the end. */
+              const phoneCar = (c: Diecast, i: number) => (
+                <div key={c.id ?? i}>
+                  <PhoneCar c={c} onOpen={() => openCar(c)} />
+                  <div className="px-4 pb-2.5 text-right">{updateStatus(c)}</div>
+                </div>
+              );
               return (
                 <div key={g.key}>
                   <button
                     type="button"
                     aria-expanded={isOpen}
-                    onClick={() => setOpenKey(isOpen ? null : g.key)}
+                    onClick={() => {
+                      setOpenKey(isOpen ? null : g.key);
+                      setOpenOrder(null);
+                    }}
                     className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left"
                   >
                     <div className="min-w-0">
@@ -586,18 +669,53 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                     </div>
                     <Owed cost={sum(g.list, cost)} bal={sum(g.list, balance)} />
                   </button>
-                  {isOpen && (
+                  {view === "order" && (
+                    <div className="px-4 pb-2.5 text-right">{updateOrder(g.key)}</div>
+                  )}
+                  {isOpen && view === "order" && (
                     <div className="divide-y divide-border/50 bg-muted/30">
-                      <div className="px-4 py-2.5">
-                        <GroupActionButtons
-                          cars={g.list}
-                          id={view === "order" ? g.key : undefined}
-                          seller={view === "seller" ? g.key : g.seller}
-                        />
-                      </div>
-                      {g.list.map((c, i) => (
-                        <PhoneCar key={c.id ?? i} c={c} onOpen={() => openCar(c)} />
-                      ))}
+                      {g.list.map(phoneCar)}
+                    </div>
+                  )}
+                  {isOpen && view === "seller" && (
+                    <div className="divide-y divide-border/50 bg-muted/30">
+                      {orders.map((o) => {
+                        const key = `${g.key}|${o.id}`;
+                        const orderOpen = openOrder === key;
+                        return (
+                          <div key={key}>
+                            <button
+                              type="button"
+                              aria-expanded={orderOpen}
+                              onClick={() => setOpenOrder(orderOpen ? null : key)}
+                              className="flex w-full cursor-pointer items-center justify-between gap-3 py-2.5 pl-7 pr-4 text-left"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1 font-medium">
+                                  <span className="truncate">{o.id || "No order ID"}</span>
+                                  <ChevronRight
+                                    className={cn(
+                                      "size-4 shrink-0 text-muted-foreground transition-transform",
+                                      orderOpen && "rotate-90",
+                                    )}
+                                  />
+                                </div>
+                                <div className="text-[11px] text-muted-foreground">
+                                  {o.cars.length} car{o.cars.length === 1 ? "" : "s"} ·{" "}
+                                  {range(o.cars)}
+                                </div>
+                              </div>
+                              <Owed cost={sum(o.cars, cost)} bal={sum(o.cars, balance)} />
+                            </button>
+                            <div className="px-4 pb-2.5 text-right">{updateOrder(o.id)}</div>
+                            {orderOpen && (
+                              <div className="divide-y divide-border/50 bg-muted/40">
+                                {o.cars.map(phoneCar)}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

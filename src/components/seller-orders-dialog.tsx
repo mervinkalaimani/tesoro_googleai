@@ -40,7 +40,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { VerifiedBadge } from "@/components/verified-badge";
 import { KpiTile } from "@/components/kpi";
-import { GroupActionButtons } from "@/components/group-actions";
+import { useCarDrawer } from "@/components/car-details-drawer";
 import { CyclePill, SegmentControl } from "@/components/segment-control";
 import { StatusPill } from "@/components/status-pill";
 import { useAuth } from "@/lib/auth-store";
@@ -186,6 +186,7 @@ export function SellerOrdersDialog({
   onSelectCar?: (car: Diecast) => void;
 }) {
   const cars = useCars();
+  const { openBatch, openStatus } = useCarDrawer();
   const shops = useSellerDetails();
   const { isPro, isGuest } = useAuth();
   const shop = shops.get(sellerKey(seller)) || null;
@@ -246,6 +247,21 @@ export function SellerOrdersDialog({
     });
 
   const idLabel = by === "orderId" ? "Order ID" : "Shipping ID";
+  /** The button at the end of an order (or a shipment), and of a car. */
+  const pillButton = (label: string, onClick: () => void) => (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      className="cursor-pointer whitespace-nowrap rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-muted"
+    >
+      {label}
+    </button>
+  );
+  const updateOrder = (id: string) =>
+    id && id !== "—" ? pillButton("Update order", () => openBatch(id, by)) : null;
   const name = sellerLabel(seller, shop) || "No seller";
   const wa = whatsappHref(shop);
 
@@ -490,6 +506,7 @@ export function SellerOrdersDialog({
                     <col className="w-[7rem]" />
                     <col className="w-[6rem]" />
                     <col className="w-[7rem]" />
+                    <col className="w-[8rem]" />
                   </colgroup>
                   <thead className="bg-muted/60 text-left text-xs uppercase tracking-wider text-muted-foreground">
                     <tr>
@@ -499,6 +516,7 @@ export function SellerOrdersDialog({
                       <th className="px-3 py-2.5 text-right font-medium">Spent</th>
                       <th className="px-3 py-2.5 text-right font-medium">Shipping</th>
                       <th className="px-3 py-2.5 font-medium">Status</th>
+                      <th className="px-3 py-2.5" aria-label="Actions" />
                     </tr>
                   </thead>
                   <tbody>
@@ -538,26 +556,10 @@ export function SellerOrdersDialog({
                           <td className="px-3 py-3">
                             {b.status ? <StatusPill status={b.status} /> : "—"}
                           </td>
+                          <td className="px-3 py-3 text-right">{updateOrder(b.id)}</td>
                         </tr>,
                         // The cars inside, as rows of the same table rather than as
                         // cards: a bundle of twelve should read as twelve lines.
-                        ...(isOpen
-                          ? [
-                              <tr
-                                key={`${b.id}|actions`}
-                                className="border-t border-border/40 bg-muted/20"
-                              >
-                                <td colSpan={6} className="py-2 pl-8 pr-3">
-                                  <GroupActionButtons
-                                    cars={b.cars}
-                                    id={b.id}
-                                    field={by}
-                                    seller={seller}
-                                  />
-                                </td>
-                              </tr>,
-                            ]
-                          : []),
                         ...(isOpen
                           ? b.cars.map((car, i) => (
                               <tr
@@ -588,6 +590,9 @@ export function SellerOrdersDialog({
                                 <td className="px-3 py-2">
                                   <StatusPill status={car.status} />
                                 </td>
+                                <td className="px-3 py-2 text-right">
+                                  {pillButton("Update status", () => openStatus([car]))}
+                                </td>
                               </tr>
                             ))
                           : []),
@@ -595,7 +600,7 @@ export function SellerOrdersDialog({
                     })}
                     {bundles.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="p-8 text-center text-muted-foreground">
+                        <td colSpan={7} className="p-8 text-center text-muted-foreground">
                           {only ? "Nothing in that state." : "Nothing from this seller yet."}
                         </td>
                       </tr>
@@ -633,16 +638,11 @@ export function SellerOrdersDialog({
                           {b.status && <StatusPill status={b.status} />}
                         </div>
                       </button>
+                      {updateOrder(b.id) && (
+                        <div className="px-3 pb-2.5 text-right">{updateOrder(b.id)}</div>
+                      )}
                       {isOpen && (
                         <ul className="divide-y divide-border/60 border-t border-border/60 bg-muted/20">
-                          <li className="px-3 py-2">
-                            <GroupActionButtons
-                              cars={b.cars}
-                              id={b.id}
-                              field={by}
-                              seller={seller}
-                            />
-                          </li>
                           {b.cars.map((car, i) => (
                             <li key={`${b.id}|${car.id || i}`}>
                               <button
@@ -662,6 +662,9 @@ export function SellerOrdersDialog({
                                   {inrFull(Number(car.spent) || 0)}
                                 </span>
                               </button>
+                              <div className="px-3 pb-2 text-right">
+                                {pillButton("Update status", () => openStatus([car]))}
+                              </div>
                             </li>
                           ))}
                         </ul>
