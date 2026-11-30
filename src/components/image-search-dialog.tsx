@@ -1008,81 +1008,35 @@ export function ImageSearchDialog({
                   {/* Matching Cars List */}
                   {attributes && (
                     <div className="space-y-2.5 max-sm:flex max-sm:min-h-0 max-sm:flex-1 max-sm:flex-col max-sm:gap-2.5 max-sm:overflow-y-auto">
-                      <div className="flex items-center justify-between px-1">
-                        <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                          <CarIcon className="size-3.5 text-muted-foreground" />
-                          Collection Matches ({matchedCars.length})
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {matchedCars.length === 0
-                            ? "No matches in your collection"
-                            : matchedCars.length === MAX_MATCHES
-                              ? `Closest ${MAX_MATCHES} · tap one to open it`
-                              : "Tap one to open it"}
-                        </span>
-                      </div>
-
                       {matchedCars.length > 0 ? (
                         <div className="space-y-2 pr-1 sm:max-h-[260px] sm:overflow-y-auto">
-                          {matchedCars.map(({ car, score, matchedAttributes, exactCount }) => (
-                            <div
+                          <p className="flex items-center gap-2 px-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                            <Check className="size-4" />
+                            You have this car in your collection
+                          </p>
+                          {matchedCars.map(({ car, exactCount }) => (
+                            <button
+                              type="button"
                               key={car.id}
                               onClick={() => {
                                 onOpenChange(false);
                                 openCar(car);
-                                toast.success(`Opened: ${car.name || car.model}`);
                               }}
-                              className="group flex items-center gap-3 p-2.5 rounded-lg border border-border/70 hover:border-primary/60 hover:bg-primary/[0.06] cursor-pointer transition-all active:scale-[0.99]"
+                              className="group flex w-full cursor-pointer items-center gap-3 rounded-lg border border-border/70 p-2.5 text-left transition-colors hover:border-primary/60 hover:bg-primary/[0.06]"
                             >
-                              <div className="size-14 rounded-md overflow-hidden bg-muted/50 shrink-0 border border-border/50">
+                              <div className="size-12 shrink-0 overflow-hidden rounded-md border border-border/50 bg-muted/50">
                                 <CarThumb car={car} className="size-full object-cover" />
                               </div>
-
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-xs font-semibold text-foreground truncate group-hover:text-primary transition-colors">
-                                    {car.name || `${car.make} ${car.model}`}
-                                  </span>
-                                  {exactCount > 1 && (
-                                    <span className="shrink-0 text-xs font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400 px-1.5 py-0.2 rounded">
-                                      {exactCount}x
-                                    </span>
-                                  )}
-                                </div>
-
-                                <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                                  {car.brand && <span>{car.brand}</span>}
-                                  {car.series && <span>· {car.series}</span>}
-                                  {car.year && <span>· {car.year}</span>}
-                                  {car.colour && <span>· {car.colour}</span>}
-                                </div>
-
-                                {/* Matched attribute tags */}
-                                <div className="flex flex-wrap items-center gap-1 mt-1.5">
-                                  {matchedAttributes.slice(0, 4).map((m) => (
-                                    <span
-                                      key={m.label}
-                                      className="inline-flex items-center gap-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded"
-                                    >
-                                      <Check className="size-2.5" />
-                                      {m.label}: {m.value}
-                                    </span>
-                                  ))}
-                                  {matchedAttributes.length > 4 && (
-                                    <span className="text-xs text-muted-foreground">
-                                      +{matchedAttributes.length - 4} more
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-
-                              <div className="shrink-0 flex items-center gap-2">
-                                <span className="text-xs font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                                  {car.id}
+                              <span className="min-w-0 flex-1 truncate text-sm font-medium group-hover:text-primary">
+                                {car.name || `${car.make} ${car.model}`}
+                              </span>
+                              {exactCount > 1 && (
+                                <span className="shrink-0 text-xs text-muted-foreground">
+                                  {exactCount}x
                                 </span>
-                                <ArrowRight className="size-4 text-muted-foreground/50 group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
-                              </div>
-                            </div>
+                              )}
+                              <ArrowRight className="size-4 shrink-0 text-muted-foreground/50 group-hover:text-primary" />
+                            </button>
                           ))}
                         </div>
                       ) : (
