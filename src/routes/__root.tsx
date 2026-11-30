@@ -21,6 +21,7 @@ import { UpdateNotice } from "@/components/update-notice";
 import { Toaster } from "@/components/ui/sonner";
 import { RevealOnScroll } from "@/components/reveal-on-scroll";
 import { ModalGlassGuard } from "@/components/modal-glass-guard";
+import { DatePickerOnTap } from "@/components/date-picker-on-tap";
 import { BootSplash } from "@/components/brand-mark";
 import { MarketCatalogueBridge } from "@/market/use-market";
 
@@ -287,6 +288,7 @@ function RootComponent() {
                 <Toaster position="bottom-right" richColors closeButton />
                 <RevealOnScroll />
                 <ModalGlassGuard />
+                <DatePickerOnTap />
                 {/* Above the gate, so a tab left open on the login screen hears
                     about a deploy too. */}
                 <UpdateNotice />
