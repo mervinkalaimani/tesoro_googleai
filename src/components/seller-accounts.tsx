@@ -328,7 +328,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
         e.stopPropagation();
         onClick();
       }}
-      className="cursor-pointer whitespace-nowrap rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-muted"
+      className="min-w-[6.75rem] cursor-pointer whitespace-nowrap rounded-full border border-border bg-card px-2.5 py-1 text-center text-[11px] font-medium text-foreground hover:bg-muted"
     >
       {label}
     </button>
@@ -451,7 +451,23 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
       {/* Six rows show (41px each, between a 37px heading and a 37px total); the rest scroll, under the
           column headings and the Total, which stay put in the frame. The title above is not pinned. */}
       <div ref={card} className="card-elevated hidden max-h-[20rem] overflow-auto md:block">
-        <table className="w-full min-w-[44rem] text-xs [&_tr>:first-child]:pl-4 [&_tr>:last-child]:pr-4">
+        <table className="w-full min-w-[60rem] table-fixed text-xs [&_tr>:first-child]:pl-4 [&_tr>:last-child]:pr-4">
+          {/* Fixed widths, so every column stays where it is whether a row has a figure, a zero or
+              nothing, and whichever rows are open. The first column takes what is left. */}
+          <colgroup>
+            <col />
+            {view === "order" && <col className="w-36" />}
+            {view === "car" && <col className="w-28" />}
+            {view === "car" && <col className="w-36" />}
+            {view === "car" && <col className="w-36" />}
+            {view !== "car" && <col className="w-16" />}
+            {view !== "car" && <col className="w-52" />}
+            <col className="w-28" />
+            <col className="w-28" />
+            <col className="w-28" />
+            <col className="w-28" />
+            <col className="w-36" />
+          </colgroup>
           {view === "car" ? (
             <>
               <thead>
