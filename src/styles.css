@@ -661,11 +661,15 @@ input[type="date"]::-webkit-date-and-time-value {
     display: inline-flex !important;
     justify-content: flex-end;
     width: 100%;
-    padding-right: 26px !important;
+    padding-right: 0 !important;
     margin-right: 0;
     /* Chrome sizes each part of the date for its widest digits, so a date of narrow digits ends
        short of one with wide digits; equal-width digits make every date end in the same place. */
     font-variant-numeric: tabular-nums;
+  }
+  /* Room for the clear cross only where the row has one. */
+  .ios-row:has(button[aria-label^="Clear"]) input[type="date"] {
+    padding-right: 26px !important;
   }
   .ios-row input[type="date"]::-webkit-calendar-picker-indicator,
   input[type="date"].ios-date::-webkit-calendar-picker-indicator {
