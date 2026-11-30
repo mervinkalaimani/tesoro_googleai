@@ -1,9 +1,11 @@
 /**
- * Fill catalogue cars from the maker's own site, and mark them synced.
+ * Fill catalogue cars from our maker-cars API, and mark them synced.
  *
  * Mini GT, Kaido House (sold by Mini GT, numbers like KHMG241) and Qube Carz
- * all live on minigt.tsm-models.com, so one adapter covers three brands. For
- * each catalogue row it finds the product by item number, then:
+ * all live on minigt.tsm-models.com. scripts/extract-maker-cars.mjs reads that
+ * site weekly into https://viiv.si/data/minigt-cars.json; this script reads
+ * that API (MAKER_CARS_URL overrides it), finds each catalogue row's product
+ * by item number, then:
  *
  *   - image_url      ← the second gallery picture (replaces what was there)
  *   - car_number     ← the item number, only when the row has none
@@ -18,7 +20,7 @@
  *
  *   node scripts/sync-catalog-makers.mjs                 # dry run, writes nothing
  *   node scripts/sync-catalog-makers.mjs --limit 10      # first ten rows only
- *   node scripts/sync-catalog-makers.mjs --only-new      # skip rows already synced (the daily run)
+ *   node scripts/sync-catalog-makers.mjs --only-new      # skip rows already synced (the fortnightly run)
  *   SUPABASE_SERVICE_ROLE_KEY=… node scripts/sync-catalog-makers.mjs --apply
  *
  * Run the migration that adds synced_at / synced_source first.
@@ -27,19 +29,17 @@
  * adapter here when it does.
  */
 import { createClient } from "@supabase/supabase-js";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 
 const args = process.argv.slice(2);
 const apply = args.includes("--apply");
-const onlyNew = args.includes("--only-new"); // the daily run: skip rows already synced
+const onlyNew = args.includes("--only-new"); // the fortnightly run: skip rows already synced
 const ci = args.indexOf("--cars"); // --cars ID,ID: only these catalogue ids
 const only = ci >= 0 ? new Set(args[ci + 1].split(",")) : null;
 const li = args.indexOf("--limit");
 const limit = li >= 0 ? Number(args[li + 1]) || Infinity : Infinity;
 
-const SITE = "https://minigt.tsm-models.com";
 const SOURCE = "minigt.tsm-models.com";
-const QUBE_BRAND_ID = 70;
 
 const url = process.env.SUPABASE_URL || "https://matekrbcflojjooswoha.supabase.co";
 const key =
@@ -50,107 +50,41 @@ if (apply && !process.env.SUPABASE_SERVICE_ROLE_KEY) {
 }
 const db = createClient(url, key);
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function get(path) {
-  for (let t = 0; t < 4; t++) {
-    try {
-      const res = await fetch(`${SITE}/index.php?${path}`, {
-        headers: { "user-agent": "Mozilla/5.0 (viiv catalogue sync)" },
-        signal: AbortSignal.timeout(60_000),
-      });
-      if (res.ok) {
-        await sleep(600); // two requests a second at most: it is somebody's shop
-        return await res.text();
-      }
-    } catch {
-      /* retry */
-    }
-    await sleep(2000 * (t + 1));
+// The cars come from our own API, filled weekly by scripts/extract-maker-cars.mjs;
+// this script never visits the maker's site.
+const API = process.env.MAKER_CARS_URL || "https://viiv.si/data/minigt-cars.json";
+let api;
+if (API.startsWith("http")) {
+  const res = await fetch(API, { signal: AbortSignal.timeout(60_000) });
+  if (!res.ok) {
+    console.error(`${API} answered ${res.status}. Nothing was done.`);
+    process.exit(1);
   }
-  return null;
+  api = await res.json();
+} else api = JSON.parse(readFileSync(API, "utf8")); // a local file, for testing
+console.log(`${api.count} cars from ${API} (extracted ${api.extractedAt})`);
+const byItem = new Map(api.cars.map((c) => [c.item.toUpperCase(), c]));
+// Qube Carz items read "027 - QZ01401": the catalogue's number is the first part.
+const byQube = new Map();
+for (const c of api.cars) {
+  const n = /^(\d+)\s*-\s*QZ/i.exec(c.item)?.[1];
+  if (n && !byQube.has(n)) byQube.set(n, c);
 }
 
-const text = (h) =>
-  h
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 const norm = (s) =>
   s
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
-/** One product page, reduced to what we use. */
-function parseDetail(h) {
-  const flat = text(h);
-  const item = /Item No\.\s*(.+?)\s+Scale\b/.exec(flat)?.[1]?.trim() ?? "";
-  const desc =
-    /Description\s+(.+?)\s+(?:Categories|Select Categories)\b/.exec(flat)?.[1]?.trim() ?? "";
-  // Gallery: the cover first, then the extras in page order. Newer pages keep
-  // the extras in picfile_list/, older ones in mini_gt/products_gif/; either
-  // way the second picture is the second one listed. Only what comes before
-  // "Item No." is the gallery: after it are other products' thumbnails.
-  const head = h.slice(0, Math.max(0, h.indexOf("Item No.")));
-  const pics = [
-    ...new Set(
-      [
-        ...head.matchAll(
-          /src="(upload\/(?:picfile|picfile_list|mini_gt\/products_gif\/product_pic_big)\/[^"]+)"/g,
-        ),
-      ].map((m) => m[1]),
-    ),
-  ];
-  const second = pics[1] ? `${SITE}/${pics[1]}` : null;
-  return { item, desc, second };
-}
+/** The shape the rest of this script used when it read pages itself. */
+const found = (c) => c && { item: c.item, desc: c.title, second: c.images[1] ?? null };
 
-async function findByItemNo(itemNo) {
-  const h = await get(`action=product-search&keywords=${encodeURIComponent(itemNo)}`);
-  if (!h) return null;
-  const ids = [...new Set([...h.matchAll(/product-detail&id=(\d+)/g)].map((m) => m[1]))];
-  // The site lists a blister release as MGT01250-BL, and an event exclusive of
-  // the same casting as -BL2. The plain number wins; -BL is the fallback;
-  // -BL2 and the rest are somebody else's car.
-  let blister = null;
-  for (const id of ids.slice(0, 6)) {
-    const d = await get(`action=product-detail&id=${id}`);
-    if (!d) continue;
-    const p = parseDetail(d);
-    const got = p.item.toUpperCase();
-    if (got === itemNo.toUpperCase()) return p;
-    if (got === `${itemNo.toUpperCase()}-BL`) blister = p;
-  }
-  return blister;
-}
-
-/** Qube Carz items read "027 - QZ01401": the catalogue's number is the first part. */
-let qubeIndex = null;
-async function qube(number) {
-  if (!qubeIndex) {
-    qubeIndex = new Map();
-    for (let p = 1; p < 20; p++) {
-      const l = await get(`action=product-list&b_id=${QUBE_BRAND_ID}&p=${p}`);
-      const ids = l
-        ? [...new Set([...l.matchAll(/product-detail&id=(\d+)/g)].map((m) => m[1]))]
-        : [];
-      let fresh = 0;
-      for (const id of ids) {
-        const d = await get(`action=product-detail&id=${id}`);
-        if (!d) continue;
-        const pd = parseDetail(d);
-        const n = /^(\d+)\s*-/.exec(pd.item)?.[1];
-        if (n && !qubeIndex.has(n)) {
-          qubeIndex.set(n, pd);
-          fresh++;
-        }
-      }
-      if (!fresh) break;
-    }
-  }
-  return qubeIndex.get(number) ?? null;
-}
+// The site lists a blister release as MGT01250-BL, and an event exclusive of
+// the same casting as -BL2. The plain number wins; -BL is the fallback;
+// -BL2 and the rest are somebody else's car.
+const findByItemNo = (itemNo) => found(byItem.get(itemNo) ?? byItem.get(`${itemNo}-BL`));
+const qube = (number) => found(byQube.get(number));
 
 /** The item number to look for, and the car_number it implies. */
 function plan(row) {
@@ -190,7 +124,7 @@ for (const row of all) {
     report.skipped.push({ car_id: row.car_id, name: row.name, why: "no usable item number" });
     continue;
   }
-  const found = p.kind === "qube" ? await qube(p.number) : await findByItemNo(p.itemNo);
+  const found = p.kind === "qube" ? qube(p.number) : findByItemNo(p.itemNo);
   if (!found) {
     report.skipped.push({ car_id: row.car_id, name: row.name, why: "not found on the site" });
     continue;
