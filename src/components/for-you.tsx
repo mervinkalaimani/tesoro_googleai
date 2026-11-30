@@ -125,8 +125,10 @@ function ForYouCarousel({
             <article
               key={p.car.car_id}
               // In a half-width column (480-760px) exactly three cars show and the rest scroll; on a phone
-              // and in a full row the width is --sw as before.
-              className="flex w-[var(--sw)] shrink-0 snap-start snap-always flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm @min-[480px]:@max-[760px]:!w-[calc((100cqw_-_1.5rem)/3)]"
+              // the width is --sw. Wider than that the tile is the size of the big card in Prized
+              // possessions beside it (17.5rem), so the picture shows at the same scale and the number
+              // of cars across is whatever fits.
+              className="flex w-[var(--sw)] shrink-0 snap-start snap-always flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm @min-[480px]:@max-[760px]:!w-[calc((100cqw_-_1.5rem)/3)] @min-[761px]:!w-[17.5rem]"
             >
               {/* The picture fills its tile, as in the blister view. */}
               <div className="relative">
