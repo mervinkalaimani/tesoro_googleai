@@ -651,7 +651,7 @@ input[type="date"]::-webkit-date-and-time-value {
     text-align: right;
   }
 }
-/* A date answer in an iOS-style row sits at the right, like every other answer: no calendar glyph,
+/* A date answer in an iOS-style row sits at the right, like every other answer: the calendar glyph small beside it,
    the value pushed to the end and kept the same small distance from the clear cross as a typed
    answer. Chrome only: iOS Safari draws a date input itself and is left exactly as it was, since
    restyling its box (display, width, hidden parts) is not something it is known to survive. */
@@ -661,15 +661,18 @@ input[type="date"]::-webkit-date-and-time-value {
     display: inline-flex !important;
     justify-content: flex-end;
     width: 100%;
-    padding-right: 0 !important;
-    margin-right: -7px;
+    padding-right: 26px !important;
+    margin-right: 0;
     /* Chrome sizes each part of the date for its widest digits, so a date of narrow digits ends
        short of one with wide digits; equal-width digits make every date end in the same place. */
     font-variant-numeric: tabular-nums;
   }
   .ios-row input[type="date"]::-webkit-calendar-picker-indicator,
   input[type="date"].ios-date::-webkit-calendar-picker-indicator {
-    display: none;
+    margin: 0 0 0 8px;
+    padding: 0;
+    opacity: 0.55;
+    cursor: pointer;
   }
 }
 /* The splash is server-rendered HTML, on screen before any script runs, and
