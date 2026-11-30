@@ -76,6 +76,7 @@ import { carSubLine } from "@/lib/car-subline";
 import { attachSuggestions, castingId } from "@/lib/casting-group";
 import { boughtOn, purchaseHistory, type Purchase } from "@/lib/copies";
 import { moreFrom } from "@/lib/more-from";
+import { setMates, setOf } from "@/lib/catalog-set";
 import { isInHand, isIso, normaliseStatus, styleFor } from "@/lib/status";
 import { toast } from "sonner";
 import { uploadCarPhoto } from "@/lib/car-photos";
@@ -137,9 +138,20 @@ export function CarDrawerProvider({ children }: { children: ReactNode }) {
   const [statusCar, setStatusCar] = useState<Diecast | null>(null);
   /** Whose orders are being looked at, from the seller's name on a car. */
   const [sellerOpen, setSellerOpen] = useState<string | null>(null);
-  /** The panel beside the car that shows its activity log. */
+  /**
+   * The panel beside the car: which one, and whether it is out. Kept apart so it
+   * can slide shut with its content still showing.
+   */
+  const [dockPanel, setDockPanel] = useState<"activity" | "catalogue">("activity");
   const [activityOpen, setActivityOpen] = useState(false);
   const docked = useMinWidth(1180);
+  const togglePanel = (p: "activity" | "catalogue") => {
+    if (activityOpen && dockPanel === p) setActivityOpen(false);
+    else {
+      setDockPanel(p);
+      setActivityOpen(true);
+    }
+  };
 
   const cars = useCars();
   const { updateCar } = useCarsActions();
@@ -277,8 +289,13 @@ export function CarDrawerProvider({ children }: { children: ReactNode }) {
               <CarPopupContent
                 activity={{
                   docked,
-                  open: activityOpen,
-                  toggle: () => setActivityOpen((v) => !v),
+                  open: activityOpen && dockPanel === "activity",
+                  toggle: () => togglePanel("activity"),
+                }}
+                catalogue={{
+                  docked,
+                  open: activityOpen && dockPanel === "catalogue",
+                  toggle: () => togglePanel("catalogue"),
                 }}
                 car={car}
                 onClose={close}
@@ -307,12 +324,25 @@ export function CarDrawerProvider({ children }: { children: ReactNode }) {
           {car && docked && (
             <DockPanel
               open={activityOpen}
-              title="Activity"
+              title={dockPanel === "catalogue" ? "Catalogue" : "Activity"}
               subtitle={car.name || car.id}
-              closeLabel="Close the activity log"
+              closeLabel={
+                dockPanel === "catalogue" ? "Close the catalogue entry" : "Close the activity log"
+              }
               onClose={() => setActivityOpen(false)}
             >
-              {activityOpen && <ChangeLog rowKey={car.id} />}
+              {activityOpen && dockPanel === "activity" && <ChangeLog rowKey={car.id} />}
+              {activityOpen && dockPanel === "catalogue" && (
+                <CatalogueDock
+                  car={car}
+                  onOpenFull={() => handleViewInCatalog(car)}
+                  onOpenEntry={(entry) => {
+                    setActivityOpen(false);
+                    close();
+                    setViewCatalogCar({ car: catalogCarToDiecast(entry), catalogCar: entry });
+                  }}
+                />
+              )}
             </DockPanel>
           )}
         </DialogContent>
@@ -650,6 +680,8 @@ const DOCK_GAP = "0.75rem";
 interface CarPopupContentProps {
   /** The activity button: it opens a panel beside the car when there is room. */
   activity: { docked: boolean; open: boolean; toggle: () => void };
+  /** The catalogue button: on a wide screen it opens in the same panel as activity. */
+  catalogue: { docked: boolean; open: boolean; toggle: () => void };
   car: Diecast;
   onClose: () => void;
   onEdit: () => void;
@@ -667,6 +699,7 @@ interface CarPopupContentProps {
 
 function CarPopupContent({
   activity,
+  catalogue,
   car,
   onClose,
   onEdit,
@@ -792,6 +825,48 @@ function CarPopupContent({
     [cars, car, setName],
   );
 
+  /**
+   * The rest of the set this car comes in, when the catalogue knows it: the cars
+   * you do not have yet. The shelf above is what you own; this is what is left.
+   */
+  const { catalog: fullCatalog } = useCatalog();
+  const setShelf = useMemo(() => {
+    const own = car.catalogId
+      ? fullCatalog.find((c) => c.car_id.toUpperCase() === car.catalogId!.toUpperCase())
+      : undefined;
+    const set = setOf(
+      own ?? {
+        brand: car.brand,
+        series: car.series,
+        sub_series: car.subSeries,
+        car_number: car.carNumber,
+      },
+    );
+    if (!set) return null;
+    const mine = cars.filter((c) => !isIso(c.status));
+    const missing = setMates(fullCatalog, set, own ?? null).filter(
+      (m) =>
+        !mine.some(
+          (c) =>
+            (c.catalogId && m.ids.some((id) => id.toUpperCase() === c.catalogId!.toUpperCase())) ||
+            isCarMatchingCatalog(c, m.car),
+        ),
+    );
+    return missing.length ? { heading: set.label, entries: missing.map((m) => m.car) } : null;
+  }, [fullCatalog, cars, car]);
+  const setShelfRow = setShelf ? (
+    <CarShelfRow
+      heading={setShelf.heading}
+      lead="Still to collect from "
+      cars={setShelf.entries.map(catalogCarToDiecast)}
+      currentId={car.id}
+      onSelectCar={(picked) => {
+        const entry = setShelf.entries.find((c) => c.car_id === picked.id);
+        if (entry) onOpenCatalogEntry(entry);
+      }}
+    />
+  ) : null;
+
   const spent = Math.round(car.spent ?? 0);
   const mrp = Math.round(car.mrp ?? 0);
   const hasArrived = isInHand(car.status);
@@ -833,12 +908,14 @@ function CarPopupContent({
         <Button
           type="button"
           variant="outline"
-          onClick={onViewInCatalog}
+          onClick={catalogue.docked ? catalogue.toggle : onViewInCatalog}
+          aria-pressed={catalogue.docked ? catalogue.open : undefined}
           title="Open this casting in the Catalogue"
           aria-label="Open in the Catalogue"
           className={cn(
             "h-9 cursor-pointer rounded-full text-sm font-semibold",
             iconOnly ? "w-9 shrink-0 gap-0 p-0" : "gap-2 px-4",
+            catalogue.docked && catalogue.open && "border-primary/60 bg-primary/10 text-primary",
           )}
         >
           <BookOpen className="size-4" />
@@ -1006,6 +1083,7 @@ function CarPopupContent({
             />
           </div>
         )}
+        {setShelfRow && <div className={shelf ? "" : "mt-auto"}>{setShelfRow}</div>}
       </DesktopShell>
 
       {/* =====================================================================
@@ -1107,6 +1185,8 @@ function CarPopupContent({
                       onSeeAll={() => seeInMyCars(shelf.heading)}
                     />
                   )}
+
+                  {setShelfRow}
 
                   <div className="text-sm text-muted-foreground">
                     <AddedBy car={car} />
@@ -2435,6 +2515,94 @@ function NameOnDate({ name, date }: { name: string; date: string }) {
 }
 
 /**
+ * The catalogue entry for a car, in the panel beside it — the same space the
+ * activity log uses, so looking at what the catalogue says does not stack a
+ * second dark window over the car. The full page is one button away.
+ */
+function CatalogueDock({
+  car,
+  onOpenFull,
+  onOpenEntry,
+}: {
+  car: Diecast;
+  onOpenFull: () => void;
+  onOpenEntry: (entry: CatalogCar) => void;
+}) {
+  const { catalog } = useCatalog();
+  const entry = useMemo(
+    () =>
+      catalog.find(
+        (c) =>
+          (car.catalogId && c.car_id.toUpperCase() === car.catalogId.toUpperCase()) ||
+          isCarMatchingCatalog(car, c),
+      ) ?? null,
+    [catalog, car],
+  );
+  const boxes = useMemo(() => (entry ? castingSiblings(entry, catalog) : []), [entry, catalog]);
+  if (!entry) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        This car is not in the catalogue yet. It is filed under what you typed.
+      </p>
+    );
+  }
+  const shown = catalogCarToDiecast(entry);
+  const mrp = Math.round(Number(entry.mrp) || 0);
+  const expected = entry.expected_date ? formatDayMonthYear(entry.expected_date) : "";
+  return (
+    <div className="flex flex-col gap-3">
+      <CarThumb
+        car={shown}
+        className="aspect-4/3 w-full overflow-hidden rounded-2xl border border-border/60 bg-white"
+      />
+      <div>
+        <p className="text-base font-bold leading-snug">{shown.name}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {entry.release_status === "Pre Order"
+            ? `Pre-order${expected ? ` · expected ${expected}` : ""}`
+            : "Released"}
+        </p>
+      </div>
+      <div>
+        <InfoRow label="Brand" value={entry.brand} />
+        <InfoRow label="Number" value={entry.car_number} />
+        <InfoRow label="Series" value={entry.series} />
+        <InfoRow label="Sub series" value={entry.sub_series} />
+        <InfoRow label="Assortment" value={entry.assortment} />
+        <InfoRow label="Colour" value={entry.colour} />
+        <InfoRow label="Type" value={entry.type} />
+        <InfoRow label="Size" value={entry.size} />
+        <InfoRow label="MRP" value={mrp ? inrPriceFull(mrp) : ""} />
+        <InfoRow label="Case / Mix" value={entry.case_number} />
+        <InfoRow label="Catalogue ID" value={entry.car_id} />
+      </div>
+      {boxes.length > 1 && (
+        <p className="text-xs text-muted-foreground">
+          Also sold as{" "}
+          {boxes
+            .filter((b) => b.car_id !== entry.car_id)
+            .map((b) =>
+              Number(b.mrp)
+                ? `${b.assortment} · ${inrPriceFull(Math.round(Number(b.mrp)))}`
+                : b.assortment,
+            )
+            .join(", ")}
+          .
+        </p>
+      )}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={onOpenFull}
+        className="h-9 cursor-pointer rounded-full text-sm font-semibold"
+      >
+        Open the full page
+      </Button>
+    </div>
+  );
+}
+
+/**
  * What else is in the same series, as a shelf you flick.
  *
  * The heading stands to the left of the cars on a wide screen and above them on
@@ -2442,12 +2610,15 @@ function NameOnDate({ name, date }: { name: string; date: string }) {
  */
 function CarShelfRow({
   heading,
+  lead = "More from ",
   cars,
   currentId,
   onSelectCar,
   onSeeAll,
 }: {
   heading: string;
+  /** What reads before the heading. */
+  lead?: string;
   cars: Diecast[];
   currentId: string;
   onSelectCar?: (car: Diecast) => void;
@@ -2463,7 +2634,7 @@ function CarShelfRow({
           className="min-w-0 truncate text-base font-bold text-foreground md:text-lg"
           title={heading}
         >
-          <span className="font-semibold text-muted-foreground">More from </span>
+          <span className="font-semibold text-muted-foreground">{lead}</span>
           {heading}
         </p>
         {onSeeAll ? (

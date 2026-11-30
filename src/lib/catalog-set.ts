@@ -10,12 +10,14 @@ import { formatDayMonthYear } from "@/lib/format";
  *   - a release date, which is how Mini GT and Kaido House drop: one dated
  *     batch, bought as a pre-order;
  *   - a series and its sub-series, which is how a Premium comes: Car Culture
- *     "Power Trip", five cars to a card back.
+ *     "Power Trip", five cars to a card back;
+ *   - a series whose cars are numbered out of a small total ("6/6"), which is
+ *     how Majorette's JDM Legends says it is a set of six.
  * Anything that says none of these is not in a set, and gets no picker.
  */
 export type SetFields = Pick<
   CatalogCar,
-  "brand" | "series" | "sub_series" | "case_number" | "expected_date"
+  "brand" | "series" | "sub_series" | "case_number" | "expected_date" | "car_number"
 >;
 
 const norm = (v?: string | null) => (v || "").trim().toLowerCase();
@@ -32,6 +34,10 @@ export function setOf(c: Partial<SetFields>): { key: string; label: string } | n
   const sub = (c.sub_series || "").trim();
   if (series && sub)
     return { key: `sub|${brand}|${norm(series)}|${norm(sub)}`, label: `${series} · ${sub}` };
+  const of = /^\s*\d+\s*\/\s*(\d+)\s*$/.exec(c.car_number || "")?.[1];
+  // Out of 12 or fewer is a set; out of 250 is a mainline's place in its year.
+  if (series && of && Number(of) <= 12)
+    return { key: `num|${brand}|${norm(series)}|${of}`, label: series };
   return null;
 }
 

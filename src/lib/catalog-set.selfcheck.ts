@@ -31,6 +31,12 @@ assert.equal(
   setOf(car({ car_id: "a", series: "Boulevard", sub_series: "141 - 145" }))?.label,
   "Boulevard · 141 - 145",
 );
+// Numbered "n/6" within a series is a set of six; "142/250" is not a set.
+assert.equal(
+  setOf(car({ car_id: "a", sub_series: "", series: "JDM Legends", car_number: "6/6" }))?.label,
+  "JDM Legends",
+);
+assert.equal(setOf(car({ car_id: "a", sub_series: "", car_number: "142/250" })), null);
 // A series with no sub-series says nothing about a set.
 assert.equal(setOf(car({ car_id: "a", sub_series: "" })), null);
 // A dated drop is its date, whatever the series.
