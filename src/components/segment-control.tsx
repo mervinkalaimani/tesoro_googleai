@@ -5,6 +5,14 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { cn } from "@/lib/utils";
 import { useIosForm } from "@/components/form-parts";
 import { IosPicker } from "@/components/ios-field";
+import { useIsMobile } from "@/hooks/use-mobile";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 /** The text colours out of a tone (a status's badge classes), for a label sitting on the tone's own fill. */
 const toneText = (tone?: string) =>
@@ -366,6 +374,7 @@ export function SegmentControl<T extends string>(props: {
   // In the phone form every choice is an iOS picker: a pill at the right of its row that opens the list.
   // A clearable one stays a row, as a pill has no way back to blank.
   const ios = useIosForm();
+  const isMobile = useIsMobile();
   if (ios && rest.options.length >= 2) {
     // The phone form's picker: the value and an up-down chevron, and a menu opens at it. A clearable
     // one shows a cross once something is chosen.
@@ -381,5 +390,27 @@ export function SegmentControl<T extends string>(props: {
   }
   if (rest.clearable || rest.options.length < 2) return <SegmentRow {...rest} />;
   if (row) return <SegmentRow {...rest} />;
+  // On the web a long list is an ordinary dropdown like every other field; the pill is the phone's.
+  if (rest.menuOnTap && !isMobile) {
+    return (
+      <Select
+        value={rest.value || " "}
+        onValueChange={(v) => rest.onChange((v === " " ? "" : v) as T)}
+        disabled={rest.disabled}
+      >
+        <SelectTrigger className={cn("w-full", rest.className)}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {rest.options.map((o) => (
+            // Radix reserves "" for clearing, so the empty choice keeps a stand-in value.
+            <SelectItem key={o.value} value={o.value || " "}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+  }
   return <CyclePill {...rest} />;
 }
