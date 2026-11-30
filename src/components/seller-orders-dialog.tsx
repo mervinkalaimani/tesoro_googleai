@@ -40,6 +40,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { VerifiedBadge } from "@/components/verified-badge";
 import { KpiTile } from "@/components/kpi";
+import { GroupActionButtons } from "@/components/group-actions";
 import { CyclePill, SegmentControl } from "@/components/segment-control";
 import { StatusPill } from "@/components/status-pill";
 import { useAuth } from "@/lib/auth-store";
@@ -541,6 +542,23 @@ export function SellerOrdersDialog({
                         // The cars inside, as rows of the same table rather than as
                         // cards: a bundle of twelve should read as twelve lines.
                         ...(isOpen
+                          ? [
+                              <tr
+                                key={`${b.id}|actions`}
+                                className="border-t border-border/40 bg-muted/20"
+                              >
+                                <td colSpan={6} className="py-2 pl-8 pr-3">
+                                  <GroupActionButtons
+                                    cars={b.cars}
+                                    id={b.id}
+                                    field={by}
+                                    seller={seller}
+                                  />
+                                </td>
+                              </tr>,
+                            ]
+                          : []),
+                        ...(isOpen
                           ? b.cars.map((car, i) => (
                               <tr
                                 key={`${b.id}|${car.id || i}`}
@@ -617,6 +635,14 @@ export function SellerOrdersDialog({
                       </button>
                       {isOpen && (
                         <ul className="divide-y divide-border/60 border-t border-border/60 bg-muted/20">
+                          <li className="px-3 py-2">
+                            <GroupActionButtons
+                              cars={b.cars}
+                              id={b.id}
+                              field={by}
+                              seller={seller}
+                            />
+                          </li>
                           {b.cars.map((car, i) => (
                             <li key={`${b.id}|${car.id || i}`}>
                               <button

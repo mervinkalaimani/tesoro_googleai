@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from "lucide-react";
 import { useCarDrawer } from "@/components/car-details-drawer";
+import { GroupActionButtons, GroupActionsMenu } from "@/components/group-actions";
 import { useApp } from "@/lib/store";
 import {
   DropdownMenu,
@@ -436,6 +437,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                   {sortTh("paid", "Paid", num)}
                   {sortTh("balance", "Balance", num)}
                   {sortTh("due", "Arrival", num)}
+                  <th className={th} aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
@@ -468,6 +470,13 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                         <td className={cn(td, num)}>{inrFull(sum(g.list, paid))}</td>
                         <td className={cn(td, num)}>{inrFull(sum(g.list, balance))}</td>
                         <td className={cn(td, num, "whitespace-nowrap")}>{range(g.list)}</td>
+                        <td className={cn(td, "w-9 text-right")}>
+                          <GroupActionsMenu
+                            cars={g.list}
+                            id={view === "order" ? g.key : undefined}
+                            seller={view === "seller" ? g.key : g.seller}
+                          />
+                        </td>
                       </tr>
                       {isOpen &&
                         g.list.map((c, i) => (
@@ -505,6 +514,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                             <td className={cn(td, num)}>{inrFull(paid(c))}</td>
                             <td className={cn(td, num)}>{inrFull(balance(c))}</td>
                             <td className={cn(td, num)}>{dayOf(c)}</td>
+                            <td className={td} />
                           </tr>
                         ))}
                     </Fragment>
@@ -523,6 +533,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                     <td className={cn(td, foot, num)}>{inrFull(sum(m.list, paid))}</td>
                     <td className={cn(td, foot, num)}>{inrFull(sum(m.list, balance))}</td>
                     <td className={cn(td, foot, num, "whitespace-nowrap")}>{range(m.list)}</td>
+                    <td className={cn(td, foot)} />
                   </tr>
                 </tfoot>
               )}
@@ -577,6 +588,13 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                   </button>
                   {isOpen && (
                     <div className="divide-y divide-border/50 bg-muted/30">
+                      <div className="px-4 py-2.5">
+                        <GroupActionButtons
+                          cars={g.list}
+                          id={view === "order" ? g.key : undefined}
+                          seller={view === "seller" ? g.key : g.seller}
+                        />
+                      </div>
                       {g.list.map((c, i) => (
                         <PhoneCar key={c.id ?? i} c={c} onOpen={() => openCar(c)} />
                       ))}

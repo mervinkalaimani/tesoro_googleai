@@ -68,7 +68,7 @@ import { CatalogFormDialog } from "@/components/catalog-form-dialog";
 import { SellersList, useCarOffers } from "@/market/components/sellers-panel";
 import { ShippingBatchDialog } from "@/components/shipping-batch-dialog";
 import { SellerOrdersDialog } from "@/components/seller-orders-dialog";
-import { StatusUpdateDialog } from "@/components/status-update-dialog";
+import { StatusUpdateDialog, type StatusBatch } from "@/components/status-update-dialog";
 import { CarThumb } from "@/components/car-thumb";
 import { NoPhotoImage, NoPhotoUpload } from "@/components/no-photo";
 import { SyncedBadge, VERIFIED_BY_ADMIN, isVerifiedByAdmin } from "@/components/synced-badge";
@@ -119,6 +119,8 @@ type Ctx = {
   openBatch: (id: string, field?: "shippingId" | "orderId") => void;
   /** Everything from one seller. */
   openSeller: (name: string) => void;
+  /** Update status for several cars at once, as a group (a seller's, an order's). */
+  openStatus: (cars: Diecast[]) => void;
 };
 
 const CarDrawerCtx = createContext<Ctx | null>(null);
@@ -136,6 +138,7 @@ export function CarDrawerProvider({ children }: { children: ReactNode }) {
   const [batchField, setBatchField] = useState<"shippingId" | "orderId">("shippingId");
   const [batchOpen, setBatchOpen] = useState(false);
   const [statusCar, setStatusCar] = useState<Diecast | null>(null);
+  const [statusBatch, setStatusBatch] = useState<StatusBatch | null>(null);
   /** Whose orders are being looked at, from the seller's name on a car. */
   const [sellerOpen, setSellerOpen] = useState<string | null>(null);
   /**
@@ -249,6 +252,15 @@ export function CarDrawerProvider({ children }: { children: ReactNode }) {
           setBatchOpen(true);
         },
         openSeller: setSellerOpen,
+        openStatus: (items) => {
+          if (items.length === 1) return setStatusCar(items[0]);
+          if (items.length === 0) return;
+          setStatusBatch({
+            shippingId: items.find((c) => c.shippingId)?.shippingId || "",
+            seller: items[0].seller || "",
+            items,
+          });
+        },
       }}
     >
       {children}
@@ -421,7 +433,14 @@ export function CarDrawerProvider({ children }: { children: ReactNode }) {
       {/* Same dialog the ISO suggestions open: one place that knows what each
           status needs recording alongside it. The drawer stays open behind it,
           so the car is still there when it closes — showing its new status. */}
-      <StatusUpdateDialog car={statusCar} onClose={() => setStatusCar(null)} />
+      <StatusUpdateDialog
+        car={statusCar}
+        batch={statusBatch}
+        onClose={() => {
+          setStatusCar(null);
+          setStatusBatch(null);
+        }}
+      />
 
       {/* The same Update order dialog, pointed at whichever ID was pressed —
           the parcel a car arrived in, or the purchase it came from. */}
