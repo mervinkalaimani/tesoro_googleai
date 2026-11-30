@@ -1086,6 +1086,8 @@ export function CatalogFormDialog({
           series: (form.series || "").trim(),
           sub_series: (form.sub_series || "").trim(),
           car_number: (form.car_number || "").trim(),
+          // Null is a statement: emptying the box takes the case off the casting.
+          case_number: (form.case_number || "").trim() || null,
           mrp: Number(form.mrp) || 179,
           image_url: (form.image_url || "").trim() || null,
           release_status: form.release_status ?? "Released",
