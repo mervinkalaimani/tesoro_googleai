@@ -56,6 +56,8 @@ export type CatalogCar = {
   /** When the maker-site job last checked this entry, and against which site. */
   synced_at?: string | null;
   synced_source?: string | null;
+  /** The car's own product page on the maker's site, when the maker-site job found it. */
+  maker_url?: string | null;
   /**
    * The assortment case or mix this casting shipped in, e.g. "2024 L".
    *
@@ -487,6 +489,7 @@ export async function fetchCatalogFromSupabase(): Promise<CatalogCar[]> {
         standalone: Boolean((row as { standalone?: boolean }).standalone),
         synced_at: row.synced_at ?? null,
         synced_source: row.synced_source ?? null,
+        maker_url: (row as { maker_url?: string | null }).maker_url ?? null,
       }));
       saveLocalCatalog(formatted);
       return formatted;

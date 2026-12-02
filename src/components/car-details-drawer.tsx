@@ -30,6 +30,7 @@ import {
   Trash2,
   X,
   Bookmark,
+  ExternalLink,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useApp } from "@/lib/store";
@@ -71,7 +72,12 @@ import { SellerOrdersDialog } from "@/components/seller-orders-dialog";
 import { StatusUpdateDialog, type StatusBatch } from "@/components/status-update-dialog";
 import { CarThumb } from "@/components/car-thumb";
 import { NoPhotoImage, NoPhotoUpload } from "@/components/no-photo";
-import { SyncedBadge, VERIFIED_BY_ADMIN, isVerifiedByAdmin } from "@/components/synced-badge";
+import {
+  SyncedBadge,
+  VERIFIED_BY_ADMIN,
+  addedByName,
+  isVerifiedByAdmin,
+} from "@/components/synced-badge";
 import { carSubLine } from "@/lib/car-subline";
 import { attachSuggestions, castingId } from "@/lib/casting-group";
 import { boughtOn, purchaseHistory, type Purchase } from "@/lib/copies";
@@ -1352,7 +1358,8 @@ function AddedBy({ car }: { car: Diecast }) {
     }
     return catalog.find((c) => isCarMatchingCatalog(car, c));
   }, [catalog, car]);
-  const who = entry?.created_by ? resolveCatalogUserId(entry.created_by) : "";
+  const fetched = entry ? addedByName(entry, resolveCatalogUserId) : "";
+  const who = entry?.created_by || fetched === "fetching the car" ? fetched : "";
   const on = formatDayMonthYear(entry?.created_at) || formatDayMonthYear(car.createdAt) || "";
   if (!who && !on) return null;
   return (
@@ -2459,7 +2466,20 @@ function CarRecordTab({ car, onViewInCatalog }: { car: Diecast; onViewInCatalog:
       </InfoRow>
       {entry && (
         <InfoRow label="Added by">
-          <NameOnDate name={resolveCatalogUserId(entry.created_by)} date={addedOn} />
+          <NameOnDate name={addedByName(entry, resolveCatalogUserId)} date={addedOn} />
+        </InfoRow>
+      )}
+      {entry?.maker_url && (
+        <InfoRow label="Maker's page">
+          <a
+            href={entry.maker_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 font-semibold text-primary underline-offset-2 hover:underline"
+          >
+            {new URL(entry.maker_url).hostname}
+            <ExternalLink aria-hidden className="size-3" />
+          </a>
         </InfoRow>
       )}
       {!entry && addedOn && (
@@ -3429,7 +3449,7 @@ function CatalogDetailsContent({
   };
   const boxesDock = docked && boxes.enabled;
   const filedBy = shown?.created_at
-    ? { name: resolveCatalogUserId(shown.created_by), at: shown.created_at }
+    ? { name: addedByName(shown, resolveCatalogUserId), at: shown.created_at }
     : undefined;
   const buyerCount = ownerCount(owners);
   const buyersDock = docked && buyerCount > 0;

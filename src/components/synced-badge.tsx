@@ -1,4 +1,4 @@
-import { BadgeCheck } from "lucide-react";
+import { BadgeCheck, ExternalLink } from "lucide-react";
 
 import type { CatalogCar } from "@/lib/catalog";
 
@@ -11,6 +11,19 @@ export const VERIFIED_BY_ADMIN = "Verified by admin";
 export const isVerifiedByAdmin = (source?: string | null) => source === VERIFIED_BY_ADMIN;
 
 /**
+ * Who added a catalogue entry, for "Added by …". An entry nobody filed but the
+ * maker-site job synced was fetched from the maker's site.
+ */
+export function addedByName(
+  entry: Pick<CatalogCar, "created_by" | "synced_source">,
+  resolve: (id: string | null | undefined) => string,
+) {
+  if (!entry.created_by?.trim() && entry.synced_source && !isVerifiedByAdmin(entry.synced_source))
+    return "fetching the car";
+  return resolve(entry.created_by);
+}
+
+/**
  * Marks a catalogue entry the maker-site job has checked: its photo and number
  * come from the maker's own listing. Nothing renders for an entry that has not
  * been through it, so most of the catalogue stays exactly as it was.
@@ -20,7 +33,7 @@ export function SyncedBadge({
   className = "",
   iconOnly = false,
 }: {
-  car: Pick<CatalogCar, "synced_at" | "synced_source">;
+  car: Pick<CatalogCar, "synced_at" | "synced_source" | "maker_url">;
   className?: string;
   /** Just the mark, for a card too narrow for the word. */
   iconOnly?: boolean;
@@ -32,12 +45,18 @@ export function SyncedBadge({
     year: "numeric",
   });
   const admin = isVerifiedByAdmin(car.synced_source);
+  // A synced car opens its own page on the maker's site.
+  const Tag = car.maker_url && !admin ? "a" : "span";
   return (
-    <span
+    <Tag
+      {...(Tag === "a"
+        ? { href: car.maker_url!, target: "_blank", rel: "noopener noreferrer" }
+        : {})}
       title={
         admin
           ? `${VERIFIED_BY_ADMIN} on ${when}`
-          : `Photo and details checked against ${car.synced_source || "the maker's site"} on ${when}`
+          : `Photo and details checked against ${car.synced_source || "the maker's site"} on ${when}` +
+            (car.maker_url ? ". Open its page on the maker's site" : "")
       }
       className={
         iconOnly
@@ -50,7 +69,8 @@ export function SyncedBadge({
         className={iconOnly ? "size-3.5" : "size-3"}
       />
       {!iconOnly && (admin ? " Verified" : " Synced")}
-    </span>
+      {Tag === "a" && !iconOnly && <ExternalLink aria-hidden className="size-3" />}
+    </Tag>
   );
 }
 

@@ -1,9 +1,11 @@
-# Every day, look for catalogue cars the maker's site now knows about.
+# Every other Saturday at 02:00 IST, feed the catalogue from our maker-cars API.
 #
-# Mini GT, Kaido House and Qube Carz are filled from minigt.tsm-models.com by
-# scripts/sync-catalog-makers.mjs. Only rows not yet synced are visited, so a
-# car the site does not list yet is simply tried again tomorrow, and one that
-# has been synced is never touched twice.
+# Mini GT, Kaido House and Qube Carz are filled from
+# https://viiv.si/data/minigt-cars.json (written weekly by maker-extract.yml)
+# by scripts/sync-catalog-makers.mjs, which never visits the maker's site.
+# Only rows not yet synced are visited, so a car the API does not list yet is
+# simply tried again next time, and one that has been synced is never touched
+# twice.
 #
 # Setup (once): save the Supabase service-role key as the repository secret
 # SUPABASE_SERVICE_ROLE_KEY. Without it the job skips cleanly.
@@ -12,7 +14,10 @@ name: Catalogue maker sync
 
 on:
   schedule:
-    - cron: "30 21 * * *" # 03:00 IST
+    # GitHub cron cannot say "every other week": it fires every Saturday
+    # 02:00 IST and the "Every other week" step lets alternate ones through
+    # (the first is 5 December 2026). Run by hand, it always goes.
+    - cron: "30 20 * * 5" # Saturday 02:00 IST
   workflow_dispatch:
 
 permissions:
@@ -25,10 +30,16 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     env:
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
     steps:
+      - name: Every other week
+        run: |
+          if [ "${{ github.event_name }}" = schedule ] && [ $(( $(date -u +%s) / 604800 % 2 )) -ne 0 ]; then
+            echo "Off week; the feed runs next Saturday."
+            echo "SUPABASE_SERVICE_ROLE_KEY=" >> "$GITHUB_ENV"
+          fi
       - name: Skip without the key
         if: env.SUPABASE_SERVICE_ROLE_KEY == ''
         run: echo "SUPABASE_SERVICE_ROLE_KEY is not set; nothing to do."
