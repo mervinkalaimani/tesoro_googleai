@@ -146,9 +146,11 @@ export type ShippingBatchUpdates = {
   trackingId?: string;
   /**
    * "settle" records the full cost as paid and zeroes the balance; "clear"
-   * resets the paid amount to nothing. Left alone when absent.
+   * resets the paid amount to nothing; `{ partial }` says how much of the whole
+   * order has been paid, shared out across its cars by what each cost. Left
+   * alone when absent.
    */
-  payment?: "settle" | "clear";
+  payment?: "settle" | "clear" | { partial: number };
 };
 
 /**
@@ -956,7 +958,12 @@ export function CarsProvider({ children }: { children: ReactNode }) {
       });
       if (matched.length === 0) return 0;
 
-      const updatedCars: Diecast[] = matched.map((car) => {
+      // A part payment is for the order, so it is shared out by cost; the last car takes the
+      // rounding so the shares add up to exactly what was entered.
+      const partial = typeof updates.payment === "object" ? updates.payment.partial : null;
+      const orderCost = matched.reduce((t, c) => t + (c.spent || 0), 0);
+      let sharedOut = 0;
+      const updatedCars: Diecast[] = matched.map((car, i) => {
         const next: Diecast = { ...car };
         if (updates.status !== undefined && updates.status !== "" && updates.status !== "keep") {
           next.status = updates.status;
@@ -991,6 +998,20 @@ export function CarsProvider({ children }: { children: ReactNode }) {
           next.paid = 0;
           next.balance = Math.max(0, next.spent || 0);
           next.payment = next.balance > 0 ? "Pending" : next.payment;
+        } else if (partial !== null) {
+          const total = Math.min(Math.max(partial, 0), orderCost);
+          const share =
+            i === matched.length - 1
+              ? total - sharedOut
+              : orderCost > 0
+                ? Math.round((total * (next.spent || 0)) / orderCost)
+                : 0;
+          const paid = Math.min(Math.max(share, 0), next.spent || 0);
+          sharedOut += paid;
+          next.paid = paid;
+          next.balance = Math.max(0, (next.spent || 0) - paid);
+          next.payment =
+            paid >= (next.spent || 0) && paid > 0 ? "Paid" : paid > 0 ? "Partial" : "Pending";
         }
         if (updates.transitInfo !== undefined) {
           next.transitInfo = updates.transitInfo.trim();

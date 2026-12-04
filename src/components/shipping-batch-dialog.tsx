@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { IosGroup, IosInput, IosPicker, IosRow } from "@/components/ios-field";
+import { SegmentControl } from "@/components/segment-control";
 import { CarFormDialog } from "@/components/car-form-dialog";
 import { CarLinkField } from "@/components/car-link-field";
 import { makeBlankCar, useCars, useCarsActions, type ShippingBatchUpdates } from "@/lib/cars-store";
@@ -102,7 +103,9 @@ export function ShippingBatchDialog({
   const [loadedOrderDate, setLoadedOrderDate] = useState("");
   const [newTransitInfo, setNewTransitInfo] = useState("");
   /** Whether this update also marks every car in the order paid or unpaid. */
-  const [newPayment, setNewPayment] = useState<"keep" | "settle" | "clear">("keep");
+  const [newPayment, setNewPayment] = useState<"keep" | "settle" | "clear" | "partial">("keep");
+  /** For a part payment: what has been paid on the whole order. */
+  const [partialAmount, setPartialAmount] = useState("");
   // The status the order is on now, and the one picked. Only a different pick is written.
   const [loadedStatus, setLoadedStatus] = useState("");
   const [newStatus, setNewStatus] = useState("");
@@ -237,6 +240,7 @@ export function ShippingBatchDialog({
     setNewTransitInfo("");
     // Payment is never carried from one order, or one visit, to the next.
     setNewPayment("keep");
+    setPartialAmount("");
     const current = normaliseStatus(String(first("status") ?? ""));
     setLoadedStatus(current);
     setNewStatus(current);
@@ -409,13 +413,19 @@ export function ShippingBatchDialog({
       return;
     }
 
+    if (newPayment === "partial" && !(Number(partialAmount) > 0)) {
+      setErrorMessage("Enter how much has been paid so far, or pick Pending or Paid.");
+      return;
+    }
+
     setIsSubmitting(true);
     setErrorMessage("");
 
     try {
       const updates: ShippingBatchUpdates = {};
       if (statusChanged) updates.status = newStatus;
-      if (newPayment !== "keep") updates.payment = newPayment;
+      if (newPayment === "partial") updates.payment = { partial: Number(partialAmount) || 0 };
+      else if (newPayment !== "keep") updates.payment = newPayment;
       if (orderDateChanged) {
         updates.orderDate = newOrderDate;
       }
@@ -889,19 +899,46 @@ export function ShippingBatchDialog({
                         </div>
                       </div>
                     </IosRow>
-                    <IosRow label="Payment">
-                      <IosPicker
-                        label="Payment"
-                        value={newPayment}
-                        onChange={(v) => setNewPayment(v as "keep" | "settle" | "clear")}
-                        options={[
-                          { value: "keep", label: "Leave as it is" },
-                          { value: "settle", label: "Mark all paid" },
-                          { value: "clear", label: "Mark all unpaid" },
-                        ]}
-                      />
-                    </IosRow>
                   </IosGroup>
+                  {/* Payment, as the car form asks it: Pending, Partial or Paid, and tapping the chosen one
+                      again leaves it as it is. A part payment is the amount paid on the whole order. */}
+                  <div className="space-y-2">
+                    <div className="text-xs font-semibold">Payment</div>
+                    <SegmentControl<"settle" | "clear" | "partial">
+                      clearable
+                      value={
+                        (newPayment === "keep" ? "" : newPayment) as "settle" | "clear" | "partial"
+                      }
+                      onChange={(v) => {
+                        setNewPayment(v || "keep");
+                        if (v !== "partial") setPartialAmount("");
+                      }}
+                      options={[
+                        { value: "clear", label: "Pending" },
+                        { value: "partial", label: "Partial" },
+                        { value: "settle", label: "Paid" },
+                      ]}
+                    />
+                    {newPayment === "partial" && (
+                      <IosGroup>
+                        <IosRow label="Paid so far">
+                          <IosInput
+                            label="Paid so far"
+                            inputMode="decimal"
+                            placeholder="₹ paid on the whole order"
+                            value={partialAmount}
+                            onChange={(v) => setPartialAmount(v.replace(/[^0-9.]/g, ""))}
+                          />
+                        </IosRow>
+                      </IosGroup>
+                    )}
+                    {newPayment === "partial" && (
+                      <p className="px-1 text-xs text-muted-foreground">
+                        Shared across the {matchedCars.length} car
+                        {matchedCars.length === 1 ? "" : "s"} by what each cost.
+                      </p>
+                    )}
+                  </div>
                   {/* Quick Date Presets */}
                   <div className="flex flex-wrap items-center gap-1.5 px-1">
                     <Clock className="size-3.5 text-muted-foreground" />
