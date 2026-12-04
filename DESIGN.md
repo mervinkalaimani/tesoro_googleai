@@ -13,7 +13,11 @@ shadow should fade, that is clipping.
 - When a clip is needed (a panel that slides open from nothing, a list that collapses), give the clip
   padding for the shadow on every side and take it back with an equal negative margin, so the layout
   does not move. See `ShipmentPanel` in `src/routes/orders.tsx`.
-- Check the bottom and right edges of a shadowed card, where clipping shows first, and check the
+- Size that room to the shadow, not to a guess: `shadow-2xl` reaches about 4rem below a card and
+  about 2rem to each side. Too little still leaves a flat edge, only smaller. The room is only for
+  the shadow, so let clicks pass through it (`pointer-events: none`) and give the card itself
+  `pointer-events: auto`.
+- Check the bottom and the side next to a neighbour, where clipping shows first, and check the
   page in light and dark.
 
 ## No colour without a source

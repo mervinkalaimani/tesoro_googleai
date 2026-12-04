@@ -434,14 +434,18 @@ function ShipmentPanel({
       // column carries room for the shadow all round and takes it back in its margin: the layout is
       // the panel's own size, and nothing of the frame is clipped.
       style={{
-        width: open ? "calc(23rem + 0.75rem + 2rem)" : 0,
-        padding: open ? "2rem 2rem 3rem 0.75rem" : 0,
-        margin: open ? "-2rem -2rem -3rem 0" : 0,
+        width: open ? "calc(23rem + 2.5rem + 2.5rem)" : 0,
+        padding: open ? "2.5rem 2.5rem 5rem 2.5rem" : 0,
+        margin: open ? "-2.5rem -2.5rem -5rem -1.75rem" : 0,
         opacity: open ? 1 : 0,
-        pointerEvents: open ? "auto" : "none",
+        // The room round the panel is only for its shadow: clicks go through it to the list.
+        pointerEvents: "none",
       }}
     >
-      <div className="flex max-h-[calc(100dvh-6rem)] w-[23rem] flex-col overflow-hidden rounded-3xl border border-border bg-background text-foreground shadow-2xl">
+      <div
+        className="flex max-h-[calc(100dvh-6rem)] w-[23rem] flex-col overflow-hidden rounded-3xl border border-border bg-background text-foreground shadow-2xl"
+        style={{ pointerEvents: open ? "auto" : "none" }}
+      >
         {s && (
           <>
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border/60 p-4">
