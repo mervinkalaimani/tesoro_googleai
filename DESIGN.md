@@ -1,0 +1,31 @@
+# ViiV design rules
+
+Standing rules for how the app looks. Add to this when a fix turns out to be a rule.
+
+## No frame clipping
+
+A card, panel, dialog or button keeps its whole frame: its border, its rounded corners and its
+shadow are never cut by a parent. If something looks like a box with a flat edge where a soft
+shadow should fade, that is clipping.
+
+- An `overflow-hidden` ancestor clips shadows and rings, not only content. Do not put one around
+  something that has a shadow.
+- When a clip is needed (a panel that slides open from nothing, a list that collapses), give the clip
+  padding for the shadow on every side and take it back with an equal negative margin, so the layout
+  does not move. See `ShipmentPanel` in `src/routes/orders.tsx`.
+- Check the bottom and right edges of a shadowed card, where clipping shows first, and check the
+  page in light and dark.
+
+## No colour without a source
+
+Colour means something (a status, a warning, a brand). An element gets a colour only when it comes
+from the data or from the design tokens, never to decorate.
+
+## Phone forms follow iOS Settings
+
+Grouped rows with the label on the left and the answer on the right, and choices in a bottom-sheet
+picker. Build them from `src/components/ios-field.tsx`.
+
+## Every Home section has a switch
+
+A new section on Home ships with its own switch in Settings → Homepage.

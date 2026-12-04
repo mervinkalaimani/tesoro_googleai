@@ -429,10 +429,14 @@ function ShipmentPanel({
   return (
     <aside
       aria-hidden={!open}
-      className="sticky top-20 hidden shrink-0 self-start overflow-hidden transition-[width,padding,opacity] duration-300 ease-out lg:block"
+      className="sticky top-20 hidden shrink-0 self-start overflow-hidden transition-[width,padding,margin,opacity] duration-300 ease-out lg:block"
+      // The clip that lets it slide from nothing would also cut the panel's shadow into a box, so the
+      // column carries room for the shadow all round and takes it back in its margin: the layout is
+      // the panel's own size, and nothing of the frame is clipped.
       style={{
-        width: open ? "calc(23rem + 0.75rem)" : 0,
-        paddingLeft: open ? "0.75rem" : 0,
+        width: open ? "calc(23rem + 0.75rem + 2rem)" : 0,
+        padding: open ? "2rem 2rem 3rem 0.75rem" : 0,
+        margin: open ? "-2rem -2rem -3rem 0" : 0,
         opacity: open ? 1 : 0,
         pointerEvents: open ? "auto" : "none",
       }}
