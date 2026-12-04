@@ -414,6 +414,185 @@ function ContentsItem({ car, onOpen }: { car: Diecast; onOpen: () => void }) {
 }
 
 /**
+ * The orders as a table where there is width for one: a heading row once, then a row per order, in the
+ * same columns all the way down. A tap on a row opens its cars (in the panel beside the table when
+ * there is room for one, under the row when there is not).
+ */
+function OrdersTable({
+  sections,
+  withAdvance,
+  docked,
+  compact,
+  panelKey,
+  onSelect,
+  onOpenCar,
+  onEdit,
+}: {
+  sections: { title: string; items: Shipment[] }[];
+  withAdvance: boolean;
+  docked: boolean;
+  /** The cars panel is open beside the table, which has less width: the advance and the row buttons step aside. */
+  compact: boolean;
+  panelKey: string | null;
+  onSelect: (key: string) => void;
+  onOpenCar: (car: Diecast) => void;
+  onEdit: (s: Shipment) => void;
+}) {
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const showAdvance = withAdvance && !compact;
+  const showActions = !compact;
+  const columns = 7 + (withAdvance ? 1 : 0) + (showAdvance ? 1 : 0) + (showActions ? 1 : 0);
+  const th = "px-3 py-2.5 text-left font-medium";
+  const num = "text-right tabular-nums";
+  const td = "px-3 py-3";
+  return (
+    <div className="card-elevated overflow-x-auto">
+      <table className="w-full min-w-[44rem] table-fixed text-xs [&_tr>:first-child]:pl-4 [&_tr>:last-child]:pr-4">
+        <colgroup>
+          <col className="w-24" />
+          <col className={compact ? "w-32" : "w-40"} />
+          <col className={compact ? "w-24" : "w-28"} />
+          <col className={compact ? "w-14" : "w-16"} />
+          <col className={compact ? "w-[6.5rem]" : "w-28"} />
+          <col className={compact ? "w-[6.5rem]" : "w-28"} />
+          <col className={compact ? "w-[6.5rem]" : "w-28"} />
+          {showAdvance && <col className="w-28" />}
+          {withAdvance && <col className={compact ? "w-24" : "w-28"} />}
+          {showActions && <col />}
+        </colgroup>
+        <thead>
+          <tr className="border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground">
+            <th className={th}>Order ID</th>
+            <th className={th}>Seller</th>
+            <th className={th}>Status</th>
+            <th className={`${th} ${num}`}>Cars</th>
+            <th className={th}>Ordered</th>
+            <th className={th}>Expected</th>
+            <th className={`${th} ${num}`}>Total</th>
+            {showAdvance && <th className={`${th} ${num}`}>Advance paid</th>}
+            {withAdvance && <th className={`${th} ${num}`}>Balance</th>}
+            {showActions && <th className={th} aria-label="Actions" />}
+          </tr>
+        </thead>
+        <tbody>
+          {sections.map((sec) => [
+            sec.title ? (
+              <tr key={`h|${sec.title}`} className="border-t border-border/60 bg-muted/30">
+                <td colSpan={columns} className="px-4 py-2 text-sm font-bold">
+                  {sec.title}{" "}
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {sec.items.length}
+                  </span>
+                </td>
+              </tr>
+            ) : null,
+            ...sec.items.flatMap((s) => {
+              const isPO = normaliseStatus(s.status) === "PO";
+              const paid = s.items.reduce((t, r) => t + (r.paid || 0), 0);
+              const balance = Math.max(s.value - paid, 0);
+              const selected = docked && panelKey === s.key;
+              const open = !docked && openKey === s.key;
+              const late = !s.delivered && Date.parse(s.eta) < Date.now() - 864e5;
+              return [
+                <tr
+                  key={s.key}
+                  aria-selected={selected}
+                  onClick={() => (docked ? onSelect(s.key) : setOpenKey(open ? null : s.key))}
+                  className={`cursor-pointer border-t border-border/60 hover:bg-primary/[0.05] ${
+                    selected ? "bg-primary/10" : ""
+                  }`}
+                >
+                  <td className={`${td} truncate font-mono text-sm font-bold tracking-tight`}>
+                    {s.groupId || "Unassigned"}
+                  </td>
+                  <td className={`${td} truncate font-semibold text-muted-foreground`}>
+                    {s.seller}
+                  </td>
+                  <td className={td}>
+                    <span
+                      className={`rounded-full border px-2 py-px font-mono text-[11px] ${statusTone(
+                        s.status,
+                        s.delivered,
+                      )}`}
+                    >
+                      {statusLabel(s.status, s.delivered)}
+                    </span>
+                  </td>
+                  <td className={`${td} ${num}`}>{s.items.length}</td>
+                  <td className={`${td} tabular-nums`}>{shortDate(s.orderDate)}</td>
+                  <td className={`${td} tabular-nums ${late ? "text-destructive" : ""}`}>
+                    {shortDate(s.eta)}
+                  </td>
+                  <td className={`${td} ${num} font-semibold`}>{inrFull(s.value)}</td>
+                  {showAdvance && <td className={`${td} ${num}`}>{isPO ? inrFull(paid) : ""}</td>}
+                  {withAdvance && (
+                    <td
+                      className={`${td} ${num} font-semibold ${
+                        balance > 0
+                          ? "text-amber-700 dark:text-amber-500"
+                          : "text-emerald-700 dark:text-emerald-500"
+                      }`}
+                    >
+                      {isPO ? (balance > 0 ? inrFull(balance) : "Paid") : ""}
+                    </td>
+                  )}
+                  {showActions && (
+                    <td className={td} onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <ExportButton
+                          rows={s.items}
+                          name={`order-${s.groupId || s.seller}`
+                            .toLowerCase()
+                            .replace(/[^a-z0-9]+/g, "-")}
+                          label={s.groupId ? `Order ${s.groupId}` : `${s.seller} order`}
+                          iconOnly={false}
+                          text="Share"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 gap-1.5 px-2"
+                        />
+                        {s.shippingId ? (
+                          <UpdateStatusButton
+                            onClick={() => onEdit(s)}
+                            label="Update order"
+                            className="h-7 px-2.5 text-xs"
+                            title={`Update the ${s.items.length} car${
+                              s.items.length === 1 ? "" : "s"
+                            } in ${s.shippingId}`}
+                          />
+                        ) : null}
+                      </div>
+                    </td>
+                  )}
+                </tr>,
+                open ? (
+                  <tr key={`${s.key}|cars`} className="border-t border-border/40 bg-muted/20">
+                    <td colSpan={columns} className="p-3">
+                      <div className="grid gap-1.5 md:grid-cols-2 xl:grid-cols-3">
+                        {s.items.map((c) => (
+                          <ContentsItem key={c.id} car={c} onOpen={() => onOpenCar(c)} />
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                ) : null,
+              ];
+            }),
+          ])}
+          {sections.every((sec) => sec.items.length === 0) && (
+            <tr>
+              <td colSpan={columns} className="p-8 text-center text-muted-foreground">
+                Nothing to show.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/**
  * An order's cars, in a panel that slides in from the right edge: the same way the activity log
  * grows beside a car, with no dark window over the page. The page makes room for it.
  */
@@ -516,6 +695,8 @@ function OrdersPage() {
   const loading = useCarsRefresh().refreshing && cars.length === 0;
   const drawer = useCarDrawer();
   const docked = useMinWidth(1180);
+  /** Room for a table; a phone keeps the cards. */
+  const wide = useMinWidth(640);
   /** The order whose cars are in the side panel. */
   const [panelKey, setPanelKey] = useState<string | null>(null);
   const search = Route.useSearch();
@@ -855,37 +1036,57 @@ function OrdersPage() {
         // and stays in view as the list scrolls.
         <div className="flex items-start">
           <div className="min-w-0 flex-1 space-y-5">
-            {(sectionBy === "seller"
-              ? sectionsBySeller(shipments)
-              : [{ title: "", items: shipments }]
-            ).map((sec) => (
-              <section key={sec.title} className="space-y-3">
-                {sec.title && (
-                  <h2 className="flex items-center gap-2 text-sm font-bold">
-                    {sec.title}
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {sec.items.length}
-                    </span>
-                  </h2>
-                )}
-                {sec.items.map((s) => (
-                  <ShipmentCard
-                    key={s.key}
-                    s={s}
-                    docked={docked}
-                    withAdvance={shipments.some((x) => normaliseStatus(x.status) === "PO")}
-                    compact={docked && Boolean(panelOrder)}
-                    selected={panelKey === s.key}
-                    onSelect={() => setPanelKey((k) => (k === s.key ? null : s.key))}
-                    onOpenCar={(car) => drawer.open(car)}
-                    onEdit={() => {
-                      setSelectedShippingId(s.shippingId);
-                      setBatchOpen(true);
-                    }}
-                  />
-                ))}
-              </section>
-            ))}
+            {wide && shipments.length > 0 ? (
+              <OrdersTable
+                sections={
+                  sectionBy === "seller"
+                    ? sectionsBySeller(shipments)
+                    : [{ title: "", items: shipments }]
+                }
+                withAdvance={shipments.some((x) => normaliseStatus(x.status) === "PO")}
+                docked={docked}
+                compact={docked && Boolean(panelOrder)}
+                panelKey={panelKey}
+                onSelect={(key) => setPanelKey((k) => (k === key ? null : key))}
+                onOpenCar={(car) => drawer.open(car)}
+                onEdit={(x) => {
+                  setSelectedShippingId(x.shippingId);
+                  setBatchOpen(true);
+                }}
+              />
+            ) : null}
+            {!wide &&
+              (sectionBy === "seller"
+                ? sectionsBySeller(shipments)
+                : [{ title: "", items: shipments }]
+              ).map((sec) => (
+                <section key={sec.title} className="space-y-3">
+                  {sec.title && (
+                    <h2 className="flex items-center gap-2 text-sm font-bold">
+                      {sec.title}
+                      <span className="text-xs font-medium text-muted-foreground">
+                        {sec.items.length}
+                      </span>
+                    </h2>
+                  )}
+                  {sec.items.map((s) => (
+                    <ShipmentCard
+                      key={s.key}
+                      s={s}
+                      docked={docked}
+                      withAdvance={shipments.some((x) => normaliseStatus(x.status) === "PO")}
+                      compact={docked && Boolean(panelOrder)}
+                      selected={panelKey === s.key}
+                      onSelect={() => setPanelKey((k) => (k === s.key ? null : s.key))}
+                      onOpenCar={(car) => drawer.open(car)}
+                      onEdit={() => {
+                        setSelectedShippingId(s.shippingId);
+                        setBatchOpen(true);
+                      }}
+                    />
+                  ))}
+                </section>
+              ))}
             {shipments.length === 0 && (
               <div className="card-elevated p-8 text-center text-sm text-muted-foreground">
                 {tab === "delivered"
