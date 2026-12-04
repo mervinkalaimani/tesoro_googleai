@@ -237,7 +237,7 @@ function ShipmentCard({
             {s.seller}
           </p>
           <span
-            className={`shrink-0 rounded-full border px-2 py-px font-mono text-[11px] sm:justify-self-start sm:truncate ${statusTone(
+            className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium sm:justify-self-start sm:truncate ${statusTone(
               s.status,
               s.delivered,
             )}`}
@@ -532,7 +532,7 @@ function OrdersTable({
                   </td>
                   <td className={td}>
                     <span
-                      className={`rounded-full border px-2 py-px font-mono text-[11px] ${statusTone(
+                      className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${statusTone(
                         s.status,
                         s.delivered,
                       )}`}
