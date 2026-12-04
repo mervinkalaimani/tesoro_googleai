@@ -442,12 +442,15 @@ function OrdersTable({
   const showAdvance = withAdvance && !compact;
   const showActions = !compact;
   const columns = 7 + (withAdvance ? 1 : 0) + (showAdvance ? 1 : 0) + (showActions ? 1 : 0);
-  const th = "px-3 py-2.5 text-left font-medium";
+  // The heading row pins under the toolbar that is already pinned (56px bar + 49px toolbar). Sticky
+  // needs no scrolling ancestor, so this table does not clip or scroll sideways: it is sized to fit.
+  const th =
+    "sticky top-[105px] z-10 bg-background/95 px-3 py-2.5 text-left font-medium backdrop-blur first:rounded-tl-3xl last:rounded-tr-3xl";
   const num = "text-right tabular-nums";
   const td = "px-3 py-3";
   return (
-    <div className="card-elevated overflow-x-auto">
-      <table className="w-full min-w-[44rem] table-fixed text-xs [&_tr>:first-child]:pl-4 [&_tr>:last-child]:pr-4">
+    <div className="card-elevated">
+      <table className="w-full min-w-[38rem] table-fixed text-xs [&_tr>:first-child]:pl-4 [&_tr>:last-child]:pr-4">
         <colgroup>
           <col className="w-24" />
           <col className={compact ? "w-32" : "w-40"} />
