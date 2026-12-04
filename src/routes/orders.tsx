@@ -12,6 +12,8 @@ import {
   X,
 } from "lucide-react";
 import { useCars, useCarsRefresh } from "@/lib/cars-store";
+import { useCatalog } from "@/lib/catalog-store";
+import { isPackMember, packMemberIds } from "@/lib/pack";
 import { RowListSkeleton } from "@/components/dashboard-skeletons";
 import { isInHand, isOpenOrder, normaliseStatus, statusRank, type Status } from "@/lib/status";
 import { isLate } from "@/lib/delivery-watch";
@@ -707,6 +709,8 @@ function ShipmentPanel({
 function OrdersPage() {
   const { query } = useApp();
   const cars = useCars();
+  const { packMembers } = useCatalog();
+  const memberIds = useMemo(() => packMemberIds(packMembers), [packMembers]);
   const loading = useCarsRefresh().refreshing && cars.length === 0;
   const drawer = useCarDrawer();
   const docked = useMinWidth(1180);
@@ -778,6 +782,8 @@ function OrdersPage() {
   const orderRows = useMemo(() => {
     const cutoff = Date.now() - DELIVERED_WINDOW_DAYS * 86_400_000;
     return scoped.filter((r) => {
+      // A car filed inside a multipack is part of its box, which is the one line that is ordered.
+      if (isPackMember(r, memberIds)) return false;
       if (isOpenStatus(r.status)) return true;
       // Recently delivered batches stay visible so they can be reviewed.
       if (isInHand(r.status) && (r.shippingId || "").trim()) {
@@ -786,7 +792,7 @@ function OrdersPage() {
       }
       return false;
     });
-  }, [scoped]);
+  }, [scoped, memberIds]);
 
   const sellerOpts = useMemo(() => uniqueSorted(orderRows, (r) => r.seller), [orderRows]);
 
