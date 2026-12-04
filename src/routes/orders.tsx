@@ -439,19 +439,31 @@ function OrdersTable({
   onEdit: (s: Shipment) => void;
 }) {
   const [openKey, setOpenKey] = useState<string | null>(null);
-  // Whether the heading has reached the toolbar and is pinned. Until then it keeps the card's own glass;
-  // once pinned it turns solid, with 12px of solid above it (a shadow, so the row heights do not move).
-  const [stuck, setStuck] = useState(false);
-  const sentinel = useRef<HTMLDivElement>(null);
+  // While the heading is pinned, the table is clipped at the heading: how far its top has gone above
+  // the line the heading pins to. Nothing of the rows is painted above that line, so nothing shows
+  // above the heading, under the toolbar or in the space between. Until then, no clip.
+  const card = useRef<HTMLDivElement>(null);
+  const [clip, setClip] = useState(0);
   useEffect(() => {
-    const el = sentinel.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting), {
-      rootMargin: "-117px 0px 0px 0px",
-    });
-    io.observe(el);
-    return () => io.disconnect();
+    let raf = 0;
+    const read = () => {
+      raf = 0;
+      const top = card.current?.getBoundingClientRect().top ?? 0;
+      setClip(Math.max(0, Math.round(117 - top)));
+    };
+    const queue = () => {
+      if (!raf) raf = requestAnimationFrame(read);
+    };
+    read();
+    window.addEventListener("scroll", queue, { passive: true });
+    window.addEventListener("resize", queue);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", queue);
+      window.removeEventListener("resize", queue);
+    };
   }, []);
+  const stuck = clip > 0;
   const showAdvance = withAdvance && !compact;
   const showActions = !compact;
   const columns = 7 + (withAdvance ? 1 : 0) + (showAdvance ? 1 : 0) + (showActions ? 1 : 0);
@@ -459,17 +471,17 @@ function OrdersTable({
   // it, square-cornered. Sticky needs no scrolling ancestor, so the card clips (it does not scroll) and
   // the table is sized to fit.
   const th = `sticky top-[117px] z-10 px-3 py-2.5 text-left font-medium ${
-    stuck ? "bg-background shadow-[0_-12px_0_0_var(--background)]" : ""
+    stuck ? "bg-background" : ""
   }`;
   const num = "text-right tabular-nums";
   const td = "px-3 py-3";
   return (
-    <div className="card-elevated relative overflow-clip">
-      <div
-        ref={sentinel}
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-px"
-      />
+    <div
+      ref={card}
+      className="card-elevated overflow-clip"
+      // The sides and the bottom are left open so the card's own shadow is not cut.
+      style={stuck ? { clipPath: `inset(${clip}px -3rem -5rem -3rem)` } : undefined}
+    >
       <table className="w-full min-w-[38rem] table-fixed text-xs [&_tr>:first-child]:pl-4 [&_tr>:last-child]:pr-4">
         <colgroup>
           <col className="w-24" />
