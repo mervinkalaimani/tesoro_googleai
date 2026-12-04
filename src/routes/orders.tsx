@@ -479,8 +479,9 @@ function OrdersTable({
     <div
       ref={card}
       className="card-elevated overflow-clip"
-      // The sides and the bottom are left open so the card's own shadow is not cut.
-      style={stuck ? { clipPath: `inset(${clip}px -3rem -5rem -3rem)` } : undefined}
+      // The cut is rounded at the top like the card (1.5rem), so a pinned heading has the card's corners
+      // too. The sides sit on the card's edge; the bottom is left open so the card's shadow is not cut.
+      style={stuck ? { clipPath: `inset(${clip}px 0 -5rem 0 round 1.5rem 1.5rem 0 0)` } : undefined}
     >
       <table className="w-full min-w-[38rem] table-fixed text-xs [&_tr>:first-child]:pl-4 [&_tr>:last-child]:pr-4">
         <colgroup>
