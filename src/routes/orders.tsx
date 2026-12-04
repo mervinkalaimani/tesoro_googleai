@@ -143,6 +143,18 @@ type Shipment = {
   delivered: boolean;
 };
 
+/**
+ * What has been paid ahead and what is still owed on a parcel, worked out car by car: the cars in one
+ * parcel can come from different order dates, and each carries its own advance. A pre-order always
+ * says it; any other parcel says it once a car in it has something paid and something still due.
+ */
+function advanceOf(s: Shipment) {
+  const paid = s.items.reduce((t, r) => t + (r.paid || 0), 0);
+  const balance = s.items.reduce((t, r) => t + Math.max((r.spent || 0) - (r.paid || 0), 0), 0);
+  const show = normaliseStatus(s.status) === "PO" || (paid > 0 && balance > 0);
+  return { paid, balance, show };
+}
+
 function uniqueSorted(items: Diecast[], key: (r: Diecast) => string) {
   const s = new Set<string>();
   for (const it of items) {
@@ -188,9 +200,7 @@ function ShipmentCard({
   // Closed until asked for, on every screen: the count is on the facts line.
   const [carsOpen, setCarsOpen] = useState(false);
   // A pre-order batch also says what has been paid and what is still owed.
-  const isPO = normaliseStatus(s.status) === "PO";
-  const paid = s.items.reduce((t, r) => t + (r.paid || 0), 0);
-  const balance = Math.max(s.value - paid, 0);
+  const { paid, balance, show: isPO } = advanceOf(s);
 
   return (
     <article
@@ -493,9 +503,7 @@ function OrdersTable({
               </tr>
             ) : null,
             ...sec.items.flatMap((s) => {
-              const isPO = normaliseStatus(s.status) === "PO";
-              const paid = s.items.reduce((t, r) => t + (r.paid || 0), 0);
-              const balance = Math.max(s.value - paid, 0);
+              const { paid, balance, show: isPO } = advanceOf(s);
               const selected = docked && panelKey === s.key;
               const open = !docked && openKey === s.key;
               const late = !s.delivered && Date.parse(s.eta) < Date.now() - 864e5;
@@ -1050,7 +1058,7 @@ function OrdersPage() {
                     ? sectionsBySeller(shipments)
                     : [{ title: "", items: shipments }]
                 }
-                withAdvance={shipments.some((x) => normaliseStatus(x.status) === "PO")}
+                withAdvance={shipments.some((x) => advanceOf(x).show)}
                 docked={docked}
                 compact={docked && Boolean(panelOrder)}
                 panelKey={panelKey}
@@ -1081,7 +1089,7 @@ function OrdersPage() {
                       key={s.key}
                       s={s}
                       docked={docked}
-                      withAdvance={shipments.some((x) => normaliseStatus(x.status) === "PO")}
+                      withAdvance={shipments.some((x) => advanceOf(x).show)}
                       compact={docked && Boolean(panelOrder)}
                       selected={panelKey === s.key}
                       onSelect={() => setPanelKey((k) => (k === s.key ? null : s.key))}
