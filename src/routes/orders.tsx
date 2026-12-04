@@ -442,11 +442,11 @@ function OrdersTable({
   const showAdvance = withAdvance && !compact;
   const showActions = !compact;
   const columns = 7 + (withAdvance ? 1 : 0) + (showAdvance ? 1 : 0) + (showActions ? 1 : 0);
-  // The heading row pins under the toolbar that is already pinned (56px bar + 49px toolbar), 12px clear
-  // of it, square-cornered. The card clips (not scrolls) so its own corners round the heading at rest. Sticky
+  // The heading row pins under the toolbar that is already pinned (56px bar + 49px toolbar), solid, with the
+  // 12px of room above its labels inside it (nothing shows above or behind it), square-cornered. The card clips (not scrolls) so its own corners round the heading at rest. Sticky
   // needs no scrolling ancestor, so this table does not clip or scroll sideways: it is sized to fit.
   const th =
-    "sticky top-[117px] z-10 bg-background/95 px-3 py-2.5 text-left font-medium backdrop-blur";
+    "sticky top-[105px] z-10 bg-background px-3 pb-2.5 pt-[1.375rem] text-left font-medium";
   const num = "text-right tabular-nums";
   const td = "px-3 py-3";
   return (
