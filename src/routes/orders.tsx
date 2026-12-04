@@ -324,8 +324,8 @@ function ShipmentCard({
 
       {/* 12px all round, and the boxes inside at 24px (the card) minus 12px: concentric corners. */}
       {!docked && carsOpen && (
-        <div className="border-t border-border p-3">
-          <div className="divide-y divide-border/60">
+        <div className="border-t border-border">
+          <div>
             {s.items.map((c) => (
               <ContentsItem key={c.id} car={c} onOpen={() => onOpenCar(c)} />
             ))}
@@ -409,7 +409,9 @@ function ContentsItem({ car, onOpen }: { car: Diecast; onOpen: () => void }) {
           onOpen();
         }
       }}
-      className="group flex cursor-pointer items-center gap-3 px-1 py-2.5 transition-colors hover:bg-primary/[0.05]"
+      // The line under a car starts where its text starts (1rem + the 3rem photo + 0.75rem) and runs to the frame, like iOS;
+      // the hover is a rounded pill inside the frame, not a band across it.
+      className="group relative isolate flex cursor-pointer items-center gap-3 px-4 py-2.5 before:absolute before:inset-x-1.5 before:inset-y-0.5 before:-z-10 before:rounded-xl before:transition-colors hover:before:bg-primary/[0.06] after:absolute after:bottom-0 after:left-[4.75rem] after:right-0 after:h-px after:bg-border/60 last:after:hidden"
     >
       <CarThumb car={car} className="size-12 shrink-0 rounded-lg" />
       <div className="min-w-0 flex-1">
@@ -588,8 +590,8 @@ function OrdersTable({
                 </tr>,
                 open ? (
                   <tr key={`${s.key}|cars`} className="border-t border-border/40 bg-muted/20">
-                    <td colSpan={columns} className="p-3">
-                      <div className="divide-y divide-border/60">
+                    <td colSpan={columns} className="p-0">
+                      <div>
                         {s.items.map((c) => (
                           <ContentsItem key={c.id} car={c} onOpen={() => onOpenCar(c)} />
                         ))}
@@ -678,7 +680,7 @@ function ShipmentPanel({
                 <X className="size-4" />
               </button>
             </div>
-            <div className="min-h-0 flex-1 divide-y divide-border/60 overflow-y-auto px-4 py-1">
+            <div className="min-h-0 flex-1 overflow-y-auto">
               {s.items.map((c) => (
                 <ContentsItem key={c.id} car={c} onOpen={() => onOpenCar(c)} />
               ))}
