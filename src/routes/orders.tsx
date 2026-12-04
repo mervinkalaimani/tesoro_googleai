@@ -170,10 +170,14 @@ function ShipmentCard({
   selected,
   onSelect,
   withAdvance,
+  compact,
 }: {
   s: Shipment;
   /** Some order on the page is a pre-order, so every card reserves the advance and balance cells. */
   withAdvance: boolean;
+  /** The cars panel is open beside the list, so the card has less width: it drops the order date and
+   *  the advance (the balance stays) and shares as an icon, rather than running out of its frame. */
+  compact: boolean;
   onEdit: () => void;
   onOpenCar: (car: Diecast) => void;
   /** Wide enough for the side panel: a tap on the card opens its cars there, not inline. */
@@ -205,9 +209,11 @@ function ShipmentCard({
           className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 sm:grid sm:gap-x-3 sm:[grid-template-columns:var(--cols)]"
           style={
             {
-              "--cols": `5rem 8.5rem 6rem 3rem 6rem 6rem 5.5rem${
-                withAdvance ? " 5.5rem 5rem" : ""
-              } minmax(0,1fr) auto`,
+              "--cols": compact
+                ? `5rem 8rem 6rem 3rem 6rem 6rem 5.5rem${withAdvance ? " 5rem" : ""} minmax(0,1fr)`
+                : `5rem 8.5rem 6rem 3rem 6rem 6rem 5.5rem${
+                    withAdvance ? " 5.5rem 5rem" : ""
+                  } minmax(0,1fr) auto`,
             } as React.CSSProperties
           }
         >
@@ -246,7 +252,7 @@ function ShipmentCard({
               }
             />
             <InlineFact label="Total" value={inrFull(s.value)} />
-            {isPO && <InlineFact label="Advance paid" value={inrFull(paid)} />}
+            {isPO && !compact && <InlineFact label="Advance paid" value={inrFull(paid)} />}
             {isPO && (
               <InlineFact
                 label="Balance"
@@ -260,13 +266,15 @@ function ShipmentCard({
             )}
             {withAdvance && !isPO && (
               <>
-                <span className="max-sm:hidden" />
+                {!compact && <span className="max-sm:hidden" />}
                 <span className="max-sm:hidden" />
               </>
             )}
           </dl>
           <div
-            className="ml-auto hidden items-center gap-1.5 sm:flex sm:justify-self-end"
+            className={`ml-auto hidden items-center gap-1.5 sm:justify-self-end ${
+              compact ? "" : "sm:flex"
+            }`}
             onClick={(e) => e.stopPropagation()}
           >
             {/* This parcel, not the page it is on. */}
@@ -293,6 +301,8 @@ function ShipmentCard({
           <ChevronRight
             aria-hidden
             className={`size-4 shrink-0 transition-transform duration-200 max-sm:ml-auto ${
+              compact ? "sm:hidden" : ""
+            } ${
               docked && selected ? "text-primary" : "text-muted-foreground"
             } ${!docked && carsOpen ? "rotate-90" : ""}`}
           />
@@ -429,21 +439,22 @@ function ShipmentPanel({
   return (
     <aside
       aria-hidden={!open}
-      className="sticky top-20 hidden shrink-0 self-start overflow-hidden transition-[width,padding,margin,opacity] duration-300 ease-out lg:block"
+      className="sticky top-[6.5rem] hidden shrink-0 self-start overflow-hidden transition-[width,padding,margin,opacity] duration-300 ease-out lg:block"
+      // Rides 1rem under the sticky toolbar (56px bar + 49px toolbar), never touching it.
       // The clip that lets it slide from nothing would also cut the panel's shadow into a box, so the
       // column carries room for the shadow all round and takes it back in its margin: the layout is
       // the panel's own size, and nothing of the frame is clipped.
       style={{
-        width: open ? "calc(23rem + 2.5rem + 2.5rem)" : 0,
-        padding: open ? "2.5rem 2.5rem 5rem 2.5rem" : 0,
-        margin: open ? "-2.5rem -2.5rem -5rem -1.75rem" : 0,
+        width: open ? "calc(23rem + 2rem + 2rem)" : 0,
+        padding: open ? "1rem 2rem 4rem 2rem" : 0,
+        margin: open ? "-1rem -2rem -4rem -1.25rem" : 0,
         opacity: open ? 1 : 0,
         // The room round the panel is only for its shadow: clicks go through it to the list.
         pointerEvents: "none",
       }}
     >
       <div
-        className="flex max-h-[calc(100dvh-6rem)] w-[23rem] flex-col overflow-hidden rounded-3xl border border-border bg-background text-foreground shadow-2xl"
+        className="card-elevated flex max-h-[calc(100dvh-9rem)] w-[23rem] flex-col overflow-hidden text-foreground"
         style={{ pointerEvents: open ? "auto" : "none" }}
       >
         {s && (
@@ -472,15 +483,26 @@ function ShipmentPanel({
                 <ContentsItem key={c.id} car={c} onOpen={() => onOpenCar(c)} />
               ))}
             </div>
-            {s.shippingId ? (
-              <div className="shrink-0 border-t border-border/60 p-3">
+            <div className="flex shrink-0 items-center gap-2 border-t border-border/60 p-3">
+              {/* This parcel, not the page it is on. */}
+              <ExportButton
+                rows={s.items}
+                name={`order-${s.groupId || s.seller}`.toLowerCase().replace(/[^a-z0-9]+/g, "-")}
+                label={s.groupId ? `Order ${s.groupId}` : `${s.seller} order`}
+                iconOnly={false}
+                text="Share"
+                variant="ghost"
+                size="sm"
+                className="h-9 gap-1.5 px-3"
+              />
+              {s.shippingId ? (
                 <UpdateStatusButton
                   onClick={onEdit}
                   label="Update order"
-                  className="h-9 w-full justify-center text-sm"
+                  className="h-9 flex-1 justify-center text-sm"
                 />
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </>
         )}
       </div>
@@ -852,6 +874,7 @@ function OrdersPage() {
                     s={s}
                     docked={docked}
                     withAdvance={shipments.some((x) => normaliseStatus(x.status) === "PO")}
+                    compact={docked && Boolean(panelOrder)}
                     selected={panelKey === s.key}
                     onSelect={() => setPanelKey((k) => (k === s.key ? null : s.key))}
                     onOpenCar={(car) => drawer.open(car)}
