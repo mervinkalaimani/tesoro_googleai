@@ -1,0 +1,44 @@
+# Every week, read every car on minigt.tsm-models.com (Mini GT, Kaido House,
+# Qube Carz) into public/data/minigt-cars.json and commit it. Once deployed it
+# is the API https://viiv.si/data/minigt-cars.json, which catalog-sync.yml
+# feeds into the catalogue every other Saturday. This job never touches the
+# database, so it needs no secrets.
+
+name: Maker cars extract
+
+on:
+  schedule:
+    - cron: "30 20 * * 4" # Friday 02:00 IST, the day before a feed Saturday
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: maker-extract
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract
+        # The script saves after every page, so a run cut short still commits
+        # what it read and next week carries on.
+        run: timeout 80m node scripts/extract-maker-cars.mjs || true
+      - name: Commit when the cars changed
+        run: |
+          # Only the timestamp moved: nothing to publish.
+          if git diff --quiet -I '"extractedAt"' -- public/data/minigt-cars.json; then
+            echo "No car changed."; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add public/data/minigt-cars.json
+          git commit -m "data: weekly Mini GT site extract"
+          git push
