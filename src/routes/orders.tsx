@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Truck,
   Plus,
@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Filter,
   Layers,
+  X,
 } from "lucide-react";
 import { useCars, useCarsRefresh } from "@/lib/cars-store";
 import { RowListSkeleton } from "@/components/dashboard-skeletons";
@@ -24,7 +25,7 @@ import { ShippingBatchDialog } from "@/components/shipping-batch-dialog";
 
 import { BulkAddCarsDialog } from "@/components/bulk-add-cars-dialog";
 import { UpdateStatusButton } from "@/components/update-status-button";
-import { useCarDrawer } from "@/components/car-details-drawer";
+import { useCarDrawer, useMinWidth } from "@/components/car-details-drawer";
 import { PageHeading, PageToolbar } from "@/components/page-header";
 import { FilterSelect, SortSelect, type SortDir } from "@/components/filter-select";
 import { ExportButton } from "@/components/export-button";
@@ -165,10 +166,17 @@ function ShipmentCard({
   s,
   onEdit,
   onOpenCar,
+  docked,
+  selected,
+  onSelect,
 }: {
   s: Shipment;
   onEdit: () => void;
   onOpenCar: (car: Diecast) => void;
+  /** Wide enough for the side panel: a tap on the card opens its cars there, not inline. */
+  docked: boolean;
+  selected: boolean;
+  onSelect: () => void;
 }) {
   // Closed until asked for, on every screen: the count is on the facts line.
   const [carsOpen, setCarsOpen] = useState(false);
@@ -178,8 +186,15 @@ function ShipmentCard({
   const balance = Math.max(s.value - paid, 0);
 
   return (
-    <article className="card-elevated overflow-hidden">
-      <header onClick={() => setCarsOpen((v) => !v)} className="cursor-pointer space-y-1.5 p-3">
+    <article
+      className={`card-elevated overflow-hidden transition-shadow ${
+        docked && selected ? "ring-2 ring-primary/60" : ""
+      }`}
+    >
+      <header
+        onClick={() => (docked ? onSelect() : setCarsOpen((v) => !v))}
+        className="cursor-pointer space-y-1.5 p-3"
+      >
         {/* One line: which order, who from, where it is, and the two things to do with it. */}
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
           <h2 className="truncate font-mono text-sm font-bold tracking-tight">
@@ -221,7 +236,9 @@ function ShipmentCard({
           {/* Says the card is an accordion: it points right while closed, down once open. */}
           <ChevronRight
             aria-hidden
-            className={`size-4 shrink-0 text-muted-foreground transition-transform duration-200 max-sm:ml-auto ${carsOpen ? "rotate-90" : ""}`}
+            className={`size-4 shrink-0 transition-transform duration-200 max-sm:ml-auto ${
+              docked && selected ? "text-primary" : "text-muted-foreground"
+            } ${!docked && carsOpen ? "rotate-90" : ""}`}
           />
         </div>
 
@@ -262,7 +279,7 @@ function ShipmentCard({
       </header>
 
       {/* 12px all round, and the boxes inside at 24px (the card) minus 12px: concentric corners. */}
-      {carsOpen && (
+      {!docked && carsOpen && (
         <div className="border-t border-border p-3">
           <div className="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
             {s.items.map((c) => (
@@ -365,11 +382,86 @@ function ContentsItem({ car, onOpen }: { car: Diecast; onOpen: () => void }) {
   );
 }
 
+/**
+ * An order's cars, in a panel that slides in from the right edge: the same way the activity log
+ * grows beside a car, with no dark window over the page. The page makes room for it.
+ */
+function ShipmentPanel({
+  s,
+  open,
+  onClose,
+  onEdit,
+  onOpenCar,
+}: {
+  s: Shipment | null;
+  open: boolean;
+  onClose: () => void;
+  onEdit: () => void;
+  onOpenCar: (car: Diecast) => void;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [open, onClose]);
+  return (
+    <aside
+      aria-hidden={!open}
+      className="fixed right-4 top-20 z-30 flex max-h-[calc(100dvh-6rem)] w-[23rem] flex-col overflow-hidden rounded-3xl border border-border bg-background text-foreground shadow-2xl transition-[transform,opacity] duration-300 ease-out"
+      style={{
+        transform: open ? "none" : "translateX(calc(100% + 2rem))",
+        opacity: open ? 1 : 0,
+        pointerEvents: open ? "auto" : "none",
+      }}
+    >
+      {s && (
+        <>
+          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border/60 p-4">
+            <div className="min-w-0">
+              <h3 className="truncate font-mono text-sm font-bold">{s.groupId || "Unassigned"}</h3>
+              <p className="truncate text-xs text-muted-foreground">
+                {s.seller} · {s.items.length} car{s.items.length === 1 ? "" : "s"} ·{" "}
+                {inrFull(s.value)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close the order's cars"
+              className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-3">
+            {s.items.map((c) => (
+              <ContentsItem key={c.id} car={c} onOpen={() => onOpenCar(c)} />
+            ))}
+          </div>
+          {s.shippingId ? (
+            <div className="shrink-0 border-t border-border/60 p-3">
+              <UpdateStatusButton
+                onClick={onEdit}
+                label="Update order"
+                className="h-9 w-full justify-center text-sm"
+              />
+            </div>
+          ) : null}
+        </>
+      )}
+    </aside>
+  );
+}
+
 function OrdersPage() {
   const { query } = useApp();
   const cars = useCars();
   const loading = useCarsRefresh().refreshing && cars.length === 0;
   const drawer = useCarDrawer();
+  const docked = useMinWidth(1180);
+  /** The order whose cars are in the side panel. */
+  const [panelKey, setPanelKey] = useState<string | null>(null);
   const search = Route.useSearch();
   const [mode, setMode] = useState<SortMode>("expected");
   const [dir, setDir] = useState<SortDir>("asc");
@@ -579,8 +671,16 @@ function OrdersPage() {
     return inShipmentOrders.reduce((sum, s) => sum + s.items.length, 0);
   }, [inShipmentOrders]);
 
+  // The panel keeps its last order while it slides shut, so it empties after it has gone.
+  const panelOrder = docked ? (shipments.find((x) => x.key === panelKey) ?? null) : null;
+  const lastPanelOrder = useRef<Shipment | null>(null);
+  if (panelOrder) lastPanelOrder.current = panelOrder;
+
   return (
-    <div className="mx-auto max-w-[1600px] space-y-3 p-3 md:p-6">
+    <div
+      className="mx-auto max-w-[1600px] space-y-3 p-3 transition-[padding] duration-300 ease-out md:p-6"
+      style={panelOrder ? { paddingRight: "25rem" } : undefined}
+    >
       <PageHeading
         title="My Orders"
         subtitle={`${inShipmentOrders.length} ${inShipmentOrders.length === 1 ? "order" : "orders"} in shipment · ${inShipmentCarCount} ${inShipmentCarCount === 1 ? "car" : "cars"}`}
@@ -716,6 +816,9 @@ function OrdersPage() {
                 <ShipmentCard
                   key={s.key}
                   s={s}
+                  docked={docked}
+                  selected={panelKey === s.key}
+                  onSelect={() => setPanelKey((k) => (k === s.key ? null : s.key))}
                   onOpenCar={(car) => drawer.open(car)}
                   onEdit={() => {
                     setSelectedShippingId(s.shippingId);
@@ -734,6 +837,18 @@ function OrdersPage() {
           )}
         </div>
       )}
+
+      <ShipmentPanel
+        s={lastPanelOrder.current}
+        open={Boolean(panelOrder)}
+        onClose={() => setPanelKey(null)}
+        onEdit={() => {
+          if (!lastPanelOrder.current) return;
+          setSelectedShippingId(lastPanelOrder.current.shippingId);
+          setBatchOpen(true);
+        }}
+        onOpenCar={(car) => drawer.open(car)}
+      />
 
       <ShippingBatchDialog
         open={batchOpen}

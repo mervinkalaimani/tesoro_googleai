@@ -619,7 +619,7 @@ function isExactMatch(a: Diecast, b: Diecast): boolean {
 }
 
 /** True at this width or wider. */
-function useMinWidth(px: number): boolean {
+export function useMinWidth(px: number): boolean {
   const [ok, setOk] = useState(false);
   useEffect(() => {
     const m = window.matchMedia(`(min-width: ${px}px)`);
