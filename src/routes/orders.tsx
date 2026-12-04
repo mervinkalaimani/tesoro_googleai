@@ -169,8 +169,11 @@ function ShipmentCard({
   docked,
   selected,
   onSelect,
+  withAdvance,
 }: {
   s: Shipment;
+  /** Some order on the page is a pre-order, so every card reserves the advance and balance cells. */
+  withAdvance: boolean;
   onEdit: () => void;
   onOpenCar: (car: Diecast) => void;
   /** Wide enough for the side panel: a tap on the card opens its cars there, not inline. */
@@ -196,21 +199,74 @@ function ShipmentCard({
         className="cursor-pointer space-y-1.5 p-3"
       >
         {/* One line: which order, who from, where it is, and the two things to do with it. */}
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        {/* From sm up every element is a cell of one grid, the same columns on every card, so the
+            ID, the seller, the status and each fact line up from one order to the next. */}
+        <div
+          className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 sm:grid sm:gap-x-3 sm:[grid-template-columns:var(--cols)]"
+          style={
+            {
+              "--cols": `5rem 8.5rem 6rem 3rem 6rem 6rem 5.5rem${
+                withAdvance ? " 5.5rem 5rem" : ""
+              } minmax(0,1fr) auto`,
+            } as React.CSSProperties
+          }
+        >
           <h2 className="truncate font-mono text-sm font-bold tracking-tight">
             {s.groupId || "Unassigned"}
           </h2>
-          <p className="min-w-0 truncate text-xs font-semibold text-muted-foreground">{s.seller}</p>
+          <p className="min-w-0 truncate text-xs font-semibold text-muted-foreground ">
+            {s.seller}
+          </p>
           <span
-            className={`shrink-0 rounded-full border px-2 py-px font-mono text-[11px] ${statusTone(
+            className={`shrink-0 rounded-full border px-2 py-px font-mono text-[11px] sm:justify-self-start sm:truncate ${statusTone(
               s.status,
               s.delivered,
             )}`}
           >
             {statusLabel(s.status, s.delivered)}
           </span>
+          {/* The one place each date is said, inline rather than a grid of stacked facts. */}
+          {/* Four facts make a row of four; a pre-order has six (advance and balance too), which
+            make two rows of three. */}
+          <dl
+            className={`grid gap-x-3 gap-y-2 text-xs tabular-nums max-sm:order-last max-sm:basis-full sm:contents ${
+              isPO ? "grid-cols-3" : "grid-cols-4"
+            }`}
+          >
+            <InlineFact label="Cars" value={String(s.items.length)} />
+            <InlineFact label="Ordered" value={shortDate(s.orderDate)} />
+            <InlineFact
+              label={s.delivered ? "Delivered" : "Expected"}
+              value={shortDate(s.eta)}
+              // Colour means something here: only an ETA that has passed is red.
+              className={
+                !s.delivered && Date.parse(s.eta) < Date.now() - 864e5
+                  ? "text-destructive"
+                  : undefined
+              }
+            />
+            <InlineFact label="Total" value={inrFull(s.value)} />
+            {isPO && <InlineFact label="Advance paid" value={inrFull(paid)} />}
+            {isPO && (
+              <InlineFact
+                label="Balance"
+                value={balance > 0 ? inrFull(balance) : "Paid"}
+                className={
+                  balance > 0
+                    ? "text-amber-700 dark:text-amber-500"
+                    : "text-emerald-700 dark:text-emerald-500"
+                }
+              />
+            )}
+            {withAdvance && !isPO && (
+              <>
+                <span className="max-sm:hidden" />
+                <span className="max-sm:hidden" />
+              </>
+            )}
+          </dl>
           <div
-            className="ml-auto hidden items-center gap-1.5 sm:flex"
+            className="ml-auto hidden items-center gap-1.5 sm:flex sm:justify-self-end"
             onClick={(e) => e.stopPropagation()}
           >
             {/* This parcel, not the page it is on. */}
@@ -241,41 +297,6 @@ function ShipmentCard({
             } ${!docked && carsOpen ? "rotate-90" : ""}`}
           />
         </div>
-
-        {/* The one place each date is said, inline rather than a grid of stacked facts. */}
-        {/* Four facts make a row of four; a pre-order has six (advance and balance too), which
-            make two rows of three. */}
-        <dl
-          className={`grid gap-x-3 gap-y-2 text-xs tabular-nums sm:flex sm:flex-wrap sm:gap-x-5 sm:gap-y-1.5 ${
-            isPO ? "grid-cols-3" : "grid-cols-4"
-          }`}
-        >
-          <InlineFact label="Cars" value={String(s.items.length)} />
-          <InlineFact label="Ordered" value={shortDate(s.orderDate)} />
-          <InlineFact
-            label={s.delivered ? "Delivered" : "Expected"}
-            value={shortDate(s.eta)}
-            // Colour means something here: only an ETA that has passed is red.
-            className={
-              !s.delivered && Date.parse(s.eta) < Date.now() - 864e5
-                ? "text-destructive"
-                : undefined
-            }
-          />
-          {isPO && <InlineFact label="Advance paid" value={inrFull(paid)} />}
-          {isPO && (
-            <InlineFact
-              label="Balance"
-              value={balance > 0 ? inrFull(balance) : "Paid"}
-              className={
-                balance > 0
-                  ? "text-amber-700 dark:text-amber-500"
-                  : "text-emerald-700 dark:text-emerald-500"
-              }
-            />
-          )}
-          <InlineFact label="Total" value={inrFull(s.value)} />
-        </dl>
       </header>
 
       {/* 12px all round, and the boxes inside at 24px (the card) minus 12px: concentric corners. */}
@@ -817,6 +838,7 @@ function OrdersPage() {
                   key={s.key}
                   s={s}
                   docked={docked}
+                  withAdvance={shipments.some((x) => normaliseStatus(x.status) === "PO")}
                   selected={panelKey === s.key}
                   onSelect={() => setPanelKey((k) => (k === s.key ? null : s.key))}
                   onOpenCar={(car) => drawer.open(car)}
