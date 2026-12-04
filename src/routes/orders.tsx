@@ -561,7 +561,8 @@ function OrdersTable({
                           <UpdateStatusButton
                             onClick={() => onEdit(s)}
                             label="Update order"
-                            className="h-7 px-2.5 text-xs"
+                            // One of many in a column: the wide halo of a lone button stacks into a wash.
+                            className="h-7 px-2.5 text-xs !shadow-[0_1px_0_oklch(1_0_0/0.2)_inset,0_0_0.75em_0_color-mix(in_oklab,var(--primary)_14%,transparent)]"
                             title={`Update the ${s.items.length} car${
                               s.items.length === 1 ? "" : "s"
                             } in ${s.shippingId}`}
