@@ -429,48 +429,53 @@ function ShipmentPanel({
   return (
     <aside
       aria-hidden={!open}
-      className="fixed right-4 top-20 z-30 flex max-h-[calc(100dvh-6rem)] w-[23rem] flex-col overflow-hidden rounded-3xl border border-border bg-background text-foreground shadow-2xl transition-[transform,opacity] duration-300 ease-out"
+      className="sticky top-20 hidden shrink-0 self-start overflow-hidden transition-[width,padding,opacity] duration-300 ease-out lg:block"
       style={{
-        transform: open ? "none" : "translateX(calc(100% + 2rem))",
+        width: open ? "calc(23rem + 0.75rem)" : 0,
+        paddingLeft: open ? "0.75rem" : 0,
         opacity: open ? 1 : 0,
         pointerEvents: open ? "auto" : "none",
       }}
     >
-      {s && (
-        <>
-          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border/60 p-4">
-            <div className="min-w-0">
-              <h3 className="truncate font-mono text-sm font-bold">{s.groupId || "Unassigned"}</h3>
-              <p className="truncate text-xs text-muted-foreground">
-                {s.seller} · {s.items.length} car{s.items.length === 1 ? "" : "s"} ·{" "}
-                {inrFull(s.value)}
-              </p>
+      <div className="flex max-h-[calc(100dvh-6rem)] w-[23rem] flex-col overflow-hidden rounded-3xl border border-border bg-background text-foreground shadow-2xl">
+        {s && (
+          <>
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border/60 p-4">
+              <div className="min-w-0">
+                <h3 className="truncate font-mono text-sm font-bold">
+                  {s.groupId || "Unassigned"}
+                </h3>
+                <p className="truncate text-xs text-muted-foreground">
+                  {s.seller} · {s.items.length} car{s.items.length === 1 ? "" : "s"} ·{" "}
+                  {inrFull(s.value)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close the order's cars"
+                className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="size-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close the order's cars"
-              className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-          <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-3">
-            {s.items.map((c) => (
-              <ContentsItem key={c.id} car={c} onOpen={() => onOpenCar(c)} />
-            ))}
-          </div>
-          {s.shippingId ? (
-            <div className="shrink-0 border-t border-border/60 p-3">
-              <UpdateStatusButton
-                onClick={onEdit}
-                label="Update order"
-                className="h-9 w-full justify-center text-sm"
-              />
+            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-3">
+              {s.items.map((c) => (
+                <ContentsItem key={c.id} car={c} onOpen={() => onOpenCar(c)} />
+              ))}
             </div>
-          ) : null}
-        </>
-      )}
+            {s.shippingId ? (
+              <div className="shrink-0 border-t border-border/60 p-3">
+                <UpdateStatusButton
+                  onClick={onEdit}
+                  label="Update order"
+                  className="h-9 w-full justify-center text-sm"
+                />
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
     </aside>
   );
 }
@@ -698,10 +703,7 @@ function OrdersPage() {
   if (panelOrder) lastPanelOrder.current = panelOrder;
 
   return (
-    <div
-      className="mx-auto max-w-[1600px] space-y-3 p-3 transition-[padding] duration-300 ease-out md:p-6"
-      style={panelOrder ? { paddingRight: "25rem" } : undefined}
-    >
+    <div className="mx-auto max-w-[1600px] space-y-3 p-3 md:p-6">
       <PageHeading
         title="My Orders"
         subtitle={`${inShipmentOrders.length} ${inShipmentOrders.length === 1 ? "order" : "orders"} in shipment · ${inShipmentCarCount} ${inShipmentCarCount === 1 ? "car" : "cars"}`}
@@ -819,58 +821,61 @@ function OrdersPage() {
       ) : asSheet ? (
         <OrdersSheet rows={filtered} onOpen={(car) => drawer.open(car)} />
       ) : (
-        <div className="space-y-5">
-          {(sectionBy === "seller"
-            ? sectionsBySeller(shipments)
-            : [{ title: "", items: shipments }]
-          ).map((sec) => (
-            <section key={sec.title} className="space-y-3">
-              {sec.title && (
-                <h2 className="flex items-center gap-2 text-sm font-bold">
-                  {sec.title}
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {sec.items.length}
-                  </span>
-                </h2>
-              )}
-              {sec.items.map((s) => (
-                <ShipmentCard
-                  key={s.key}
-                  s={s}
-                  docked={docked}
-                  withAdvance={shipments.some((x) => normaliseStatus(x.status) === "PO")}
-                  selected={panelKey === s.key}
-                  onSelect={() => setPanelKey((k) => (k === s.key ? null : s.key))}
-                  onOpenCar={(car) => drawer.open(car)}
-                  onEdit={() => {
-                    setSelectedShippingId(s.shippingId);
-                    setBatchOpen(true);
-                  }}
-                />
-              ))}
-            </section>
-          ))}
-          {shipments.length === 0 && (
-            <div className="card-elevated p-8 text-center text-sm text-muted-foreground">
-              {tab === "delivered"
-                ? `No deliveries in the last ${DELIVERED_WINDOW_DAYS} days.`
-                : "No open orders."}
-            </div>
-          )}
+        // The panel is a column beside the list, so it starts on the same line as the first order
+        // and stays in view as the list scrolls.
+        <div className="flex items-start">
+          <div className="min-w-0 flex-1 space-y-5">
+            {(sectionBy === "seller"
+              ? sectionsBySeller(shipments)
+              : [{ title: "", items: shipments }]
+            ).map((sec) => (
+              <section key={sec.title} className="space-y-3">
+                {sec.title && (
+                  <h2 className="flex items-center gap-2 text-sm font-bold">
+                    {sec.title}
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {sec.items.length}
+                    </span>
+                  </h2>
+                )}
+                {sec.items.map((s) => (
+                  <ShipmentCard
+                    key={s.key}
+                    s={s}
+                    docked={docked}
+                    withAdvance={shipments.some((x) => normaliseStatus(x.status) === "PO")}
+                    selected={panelKey === s.key}
+                    onSelect={() => setPanelKey((k) => (k === s.key ? null : s.key))}
+                    onOpenCar={(car) => drawer.open(car)}
+                    onEdit={() => {
+                      setSelectedShippingId(s.shippingId);
+                      setBatchOpen(true);
+                    }}
+                  />
+                ))}
+              </section>
+            ))}
+            {shipments.length === 0 && (
+              <div className="card-elevated p-8 text-center text-sm text-muted-foreground">
+                {tab === "delivered"
+                  ? `No deliveries in the last ${DELIVERED_WINDOW_DAYS} days.`
+                  : "No open orders."}
+              </div>
+            )}
+          </div>
+          <ShipmentPanel
+            s={lastPanelOrder.current}
+            open={Boolean(panelOrder)}
+            onClose={() => setPanelKey(null)}
+            onEdit={() => {
+              if (!lastPanelOrder.current) return;
+              setSelectedShippingId(lastPanelOrder.current.shippingId);
+              setBatchOpen(true);
+            }}
+            onOpenCar={(car) => drawer.open(car)}
+          />
         </div>
       )}
-
-      <ShipmentPanel
-        s={lastPanelOrder.current}
-        open={Boolean(panelOrder)}
-        onClose={() => setPanelKey(null)}
-        onEdit={() => {
-          if (!lastPanelOrder.current) return;
-          setSelectedShippingId(lastPanelOrder.current.shippingId);
-          setBatchOpen(true);
-        }}
-        onOpenCar={(car) => drawer.open(car)}
-      />
 
       <ShippingBatchDialog
         open={batchOpen}
