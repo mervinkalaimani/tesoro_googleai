@@ -439,18 +439,37 @@ function OrdersTable({
   onEdit: (s: Shipment) => void;
 }) {
   const [openKey, setOpenKey] = useState<string | null>(null);
+  // Whether the heading has reached the toolbar and is pinned. Until then it keeps the card's own glass;
+  // once pinned it turns solid, with 12px of solid above it (a shadow, so the row heights do not move).
+  const [stuck, setStuck] = useState(false);
+  const sentinel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting), {
+      rootMargin: "-117px 0px 0px 0px",
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   const showAdvance = withAdvance && !compact;
   const showActions = !compact;
   const columns = 7 + (withAdvance ? 1 : 0) + (showAdvance ? 1 : 0) + (showActions ? 1 : 0);
-  // The heading row pins under the toolbar that is already pinned (56px bar + 49px toolbar), solid, with the
-  // 12px of room above its labels inside it (nothing shows above or behind it), square-cornered. The card clips (not scrolls) so its own corners round the heading at rest. Sticky
-  // needs no scrolling ancestor, so this table does not clip or scroll sideways: it is sized to fit.
-  const th =
-    "sticky top-[105px] z-10 bg-background px-3 pb-2.5 pt-[1.375rem] text-left font-medium";
+  // The heading row pins under the toolbar that is already pinned (56px bar + 49px toolbar), 12px clear of
+  // it, square-cornered. Sticky needs no scrolling ancestor, so the card clips (it does not scroll) and
+  // the table is sized to fit.
+  const th = `sticky top-[117px] z-10 px-3 py-2.5 text-left font-medium ${
+    stuck ? "bg-background shadow-[0_-12px_0_0_var(--background)]" : ""
+  }`;
   const num = "text-right tabular-nums";
   const td = "px-3 py-3";
   return (
-    <div className="card-elevated overflow-clip">
+    <div className="card-elevated relative overflow-clip">
+      <div
+        ref={sentinel}
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-px"
+      />
       <table className="w-full min-w-[38rem] table-fixed text-xs [&_tr>:first-child]:pl-4 [&_tr>:last-child]:pr-4">
         <colgroup>
           <col className="w-24" />
