@@ -25,7 +25,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { IosGroup, IosInput, IosPicker, IosRow } from "@/components/ios-field";
-import { SegmentControl } from "@/components/segment-control";
 import { CarFormDialog } from "@/components/car-form-dialog";
 import { CarLinkField } from "@/components/car-link-field";
 import { makeBlankCar, useCars, useCarsActions, type ShippingBatchUpdates } from "@/lib/cars-store";
@@ -900,45 +899,6 @@ export function ShippingBatchDialog({
                       </div>
                     </IosRow>
                   </IosGroup>
-                  {/* Payment, as the car form asks it: Pending, Partial or Paid, and tapping the chosen one
-                      again leaves it as it is. A part payment is the amount paid on the whole order. */}
-                  <div className="space-y-2">
-                    <div className="text-xs font-semibold">Payment</div>
-                    <SegmentControl<"settle" | "clear" | "partial">
-                      clearable
-                      value={
-                        (newPayment === "keep" ? "" : newPayment) as "settle" | "clear" | "partial"
-                      }
-                      onChange={(v) => {
-                        setNewPayment(v || "keep");
-                        if (v !== "partial") setPartialAmount("");
-                      }}
-                      options={[
-                        { value: "clear", label: "Pending" },
-                        { value: "partial", label: "Partial" },
-                        { value: "settle", label: "Paid" },
-                      ]}
-                    />
-                    {newPayment === "partial" && (
-                      <IosGroup>
-                        <IosRow label="Paid so far">
-                          <IosInput
-                            label="Paid so far"
-                            inputMode="decimal"
-                            placeholder="₹ paid on the whole order"
-                            value={partialAmount}
-                            onChange={(v) => setPartialAmount(v.replace(/[^0-9.]/g, ""))}
-                          />
-                        </IosRow>
-                      </IosGroup>
-                    )}
-                    {newPayment === "partial" && (
-                      <p className="px-1 text-xs text-muted-foreground">
-                        Shared across the {matchedCars.length} car
-                        {matchedCars.length === 1 ? "" : "s"} by what each cost.
-                      </p>
-                    )}
-                  </div>
                   {/* Quick Date Presets */}
                   <div className="flex flex-wrap items-center gap-1.5 px-1">
                     <Clock className="size-3.5 text-muted-foreground" />
@@ -958,6 +918,47 @@ export function ShippingBatchDialog({
                       </button>
                     ))}
                   </div>
+                </div>
+
+                {/* Payment: a group of its own under the dates, a row that opens the choices, and for a part
+                    payment the amount paid so far on the whole order. */}
+                <div className="space-y-1.5">
+                  <IosGroup>
+                    <IosRow label="Payment">
+                      <IosPicker
+                        label="Payment"
+                        value={newPayment === "keep" ? "" : newPayment}
+                        onChange={(v) => {
+                          setNewPayment((v || "keep") as "keep" | "settle" | "clear" | "partial");
+                          if (v !== "partial") setPartialAmount("");
+                        }}
+                        options={[
+                          { value: "clear", label: "Pending" },
+                          { value: "partial", label: "Partial" },
+                          { value: "settle", label: "Paid" },
+                        ]}
+                        placeholder="Leave as it is"
+                        clearable
+                      />
+                    </IosRow>
+                    {newPayment === "partial" && (
+                      <IosRow label="Paid so far">
+                        <IosInput
+                          label="Paid so far"
+                          inputMode="decimal"
+                          placeholder="₹ paid on the whole order"
+                          value={partialAmount}
+                          onChange={(v) => setPartialAmount(v.replace(/[^0-9.]/g, ""))}
+                        />
+                      </IosRow>
+                    )}
+                  </IosGroup>
+                  {newPayment === "partial" && (
+                    <p className="px-1 text-xs text-muted-foreground">
+                      Shared across the {matchedCars.length} car
+                      {matchedCars.length === 1 ? "" : "s"} by what each cost.
+                    </p>
+                  )}
                 </div>
 
                 {/* Delivery partner + tracking ID. Together they are a link, so
