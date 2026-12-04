@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useCars, useCarsRefresh } from "@/lib/cars-store";
+import { CarThumb } from "@/components/car-thumb";
 import { useCatalog } from "@/lib/catalog-store";
 import { isPackMember, packMemberIds } from "@/lib/pack";
 import { RowListSkeleton } from "@/components/dashboard-skeletons";
@@ -324,7 +325,7 @@ function ShipmentCard({
       {/* 12px all round, and the boxes inside at 24px (the card) minus 12px: concentric corners. */}
       {!docked && carsOpen && (
         <div className="border-t border-border p-3">
-          <div className="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="divide-y divide-border/60">
             {s.items.map((c) => (
               <ContentsItem key={c.id} car={c} onOpen={() => onOpenCar(c)} />
             ))}
@@ -408,18 +409,21 @@ function ContentsItem({ car, onOpen }: { car: Diecast; onOpen: () => void }) {
           onOpen();
         }
       }}
-      className="group cursor-pointer rounded-[12px] border border-border bg-muted/20 px-2.5 py-1.5 transition-colors hover:border-primary/50 hover:bg-primary/[0.06]"
+      className="group flex cursor-pointer items-center gap-3 px-1 py-2.5 transition-colors hover:bg-primary/[0.05]"
     >
-      <span className="block max-w-full truncate text-left text-sm font-semibold group-hover:text-primary">
-        {title}
-      </span>
-      <div className="mt-0.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="min-w-0 truncate">{kind || "—"}</span>
-        <span className="shrink-0 tabular-nums">
-          <span className="font-medium text-foreground">{inr(car.spent || 0)}</span>
-          {" / "}
-          {car.mrp ? inrPrice(car.mrp) : "—"}
+      <CarThumb car={car} className="size-12 shrink-0 rounded-lg" />
+      <div className="min-w-0 flex-1">
+        <span className="block max-w-full truncate text-left text-sm font-semibold group-hover:text-primary">
+          {title}
         </span>
+        <div className="mt-0.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span className="min-w-0 truncate">{kind || "—"}</span>
+          <span className="shrink-0 tabular-nums">
+            <span className="font-medium text-foreground">{inr(car.spent || 0)}</span>
+            {" / "}
+            {car.mrp ? inrPrice(car.mrp) : "—"}
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -585,7 +589,7 @@ function OrdersTable({
                 open ? (
                   <tr key={`${s.key}|cars`} className="border-t border-border/40 bg-muted/20">
                     <td colSpan={columns} className="p-3">
-                      <div className="grid gap-1.5 md:grid-cols-2 xl:grid-cols-3">
+                      <div className="divide-y divide-border/60">
                         {s.items.map((c) => (
                           <ContentsItem key={c.id} car={c} onOpen={() => onOpenCar(c)} />
                         ))}
@@ -674,7 +678,7 @@ function ShipmentPanel({
                 <X className="size-4" />
               </button>
             </div>
-            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-3">
+            <div className="min-h-0 flex-1 divide-y divide-border/60 overflow-y-auto px-4 py-1">
               {s.items.map((c) => (
                 <ContentsItem key={c.id} car={c} onOpen={() => onOpenCar(c)} />
               ))}
