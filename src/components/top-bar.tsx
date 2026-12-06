@@ -8,6 +8,7 @@ import {
   Car,
   ChevronDown,
   Copy,
+  Home,
   Plus,
   RefreshCw,
   ShoppingBag,
@@ -33,6 +34,7 @@ import { SearchBox } from "@/components/search-box";
 import { NotificationCenter } from "@/components/notification-center";
 import { WhatsNewStar } from "@/components/whats-new";
 import { AccountButton } from "@/components/account-button";
+import { NAV_GLASS } from "@/components/nav-glass";
 import { CarFormDialog } from "@/components/car-form-dialog";
 import { UploadCarsDialog } from "@/components/upload-cars-dialog";
 import { BulkAddCarsDialog } from "@/components/bulk-add-cars-dialog";
@@ -46,6 +48,8 @@ type NavLink = { title: string; url: string; icon: LucideIcon; needs?: PaidPlan 
 type NavTab = {
   title: string;
   url: string;
+  /** Shown in place of the title once the bar is too narrow for the words. */
+  icon: LucideIcon;
   /** Paths that make this tab the page you are on. */
   match: string[];
   needs?: PaidPlan;
@@ -56,10 +60,11 @@ type NavTab = {
 };
 
 const TABS: NavTab[] = [
-  { title: "Home", url: "/", match: ["/"] },
+  { title: "Home", url: "/", icon: Home, match: ["/"] },
   {
     title: "My Cars",
     url: "/inventory",
+    icon: Car,
     match: ["/inventory", "/favourites", "/collection"],
     items: [
       { title: "My Cars", url: "/inventory", icon: Car },
@@ -70,6 +75,7 @@ const TABS: NavTab[] = [
   {
     title: "My Orders",
     url: "/orders",
+    icon: Truck,
     match: ["/orders", "/preorders", "/duplicates"],
     needs: "plus",
     items: [
@@ -81,6 +87,7 @@ const TABS: NavTab[] = [
   {
     title: "Habit",
     url: "/habits",
+    icon: CalendarDays,
     match: ["/habits", "/sellers"],
     needs: "pro",
     items: [
@@ -88,9 +95,19 @@ const TABS: NavTab[] = [
       { title: "Sellers", url: "/sellers", icon: Store, needs: "pro" },
     ],
   },
-  { title: "Catalogue", url: "/catalog", match: ["/catalog"] },
-  { title: "VIIV Shop", url: "/market", match: ["/market"], shop: true },
+  { title: "Catalogue", url: "/catalog", icon: BookOpen, match: ["/catalog"] },
+  { title: "VIIV Shop", url: "/market", icon: ShoppingCart, match: ["/market"], shop: true },
 ];
+
+/** A tab's words, or its icon alone once the words would no longer fit on one line. */
+function TabLabel({ tab, compact }: { tab: NavTab; compact: boolean }) {
+  return compact ? (
+    <tab.icon className="size-[18px]" />
+  ) : (
+    // Measured: wrapping onto a second line is what switches the bar to icons.
+    <span data-label>{tab.title}</span>
+  );
+}
 
 /** The pane that opens under a tab: a pane of glass in the page body, so it can blur what is under it. */
 function TabMenu({
@@ -98,11 +115,13 @@ function TabMenu({
   items,
   active,
   pathname,
+  compact,
 }: {
   tab: NavTab;
   items: NavLink[];
   active: boolean;
   pathname: string;
+  compact: boolean;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const timer = useRef(0);
@@ -129,7 +148,7 @@ function TabMenu({
     <div
       ref={wrapRef}
       data-active={active ? "true" : undefined}
-      className="relative flex items-stretch"
+      className="relative z-10 flex items-stretch"
       onMouseEnter={show}
       onMouseLeave={hide}
       onFocus={show}
@@ -140,17 +159,25 @@ function TabMenu({
         aria-current={active ? "page" : undefined}
         aria-haspopup="true"
         aria-expanded={pos !== null}
+        aria-label={compact ? tab.title : undefined}
+        title={compact ? tab.title : undefined}
         className={cn(
-          "flex items-center gap-1 text-[15px] transition-colors",
+          "relative flex items-center gap-1 rounded-full text-[14px] transition-colors",
+          compact ? "px-3" : "px-4",
           active
             ? "font-semibold text-foreground"
-            : "font-medium text-muted-foreground hover:text-foreground",
+            : "font-medium text-foreground/70 hover:text-foreground",
         )}
       >
-        {tab.title}
-        <ChevronDown
-          className={cn("size-3 opacity-60 transition-transform duration-200", pos && "rotate-180")}
-        />
+        <TabLabel tab={tab} compact={compact} />
+        {!compact && (
+          <ChevronDown
+            className={cn(
+              "size-3 opacity-60 transition-transform duration-200",
+              pos && "rotate-180",
+            )}
+          />
+        )}
       </Link>
       {pos &&
         createPortal(
@@ -186,7 +213,7 @@ function TabMenu({
  * The tabs in the middle of the bar on a desktop. Where a tab has pages under it, hovering it opens
  * them; the plan decides which are there. A phone has the bottom bar for these.
  */
-function DesktopNav() {
+function DesktopNav({ compact, onCompact }: { compact: boolean; onCompact: (v: boolean) => void }) {
   const { plan } = useAuth();
   const storeOn = useStoreEnabled() === true;
   const pathname = useRouterState({ select: (r) => r.location.pathname });
@@ -197,8 +224,7 @@ function DesktopNav() {
     items: (t.items ?? []).filter((i) => !i.needs || planIncludes(plan, i.needs)),
     on: t.match.some((m) => (m === "/" ? pathname === "/" : pathname.startsWith(m))),
   }));
-  // One line that slides to the page you are on, rather than a line that appears under it: where
-  // it is and how wide, measured off the active tab.
+  // The phone bar's selected pill, sliding to the page you are on: measured off the active tab.
   const navRef = useRef<HTMLElement>(null);
   const [line, setLine] = useState<{ left: number; width: number } | null>(null);
   const [armed, setArmed] = useState(false);
@@ -208,15 +234,43 @@ function DesktopNav() {
     if (!nav) return;
     const measure = () => {
       const el = nav.querySelector<HTMLElement>("[data-active='true']");
-      // Out to the half-way point between this tab and the next on each side.
-      const half = parseFloat(getComputedStyle(nav).columnGap || "0") / 2;
-      setLine(el ? { left: el.offsetLeft - half, width: el.offsetWidth + half * 2 } : null);
+      setLine(el ? { left: el.offsetLeft, width: el.offsetWidth } : null);
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(nav);
     return () => ro.disconnect();
   }, [active, plan, storeOn]);
+  // Words until one of them would wrap onto a second line, then icons. Going back, the window has to
+  // be wider than it was when the words last wrapped: the icons free up the room, so the words
+  // themselves cannot be measured while they are not there.
+  const wrappedAt = useRef(0);
+  useLayoutEffect(() => {
+    wrappedAt.current = 0;
+  }, [plan, storeOn]);
+  useLayoutEffect(() => {
+    const check = () => {
+      const nav = navRef.current;
+      if (!nav || nav.offsetParent === null) return; // hidden on a phone
+      if (compact) {
+        if (window.innerWidth > wrappedAt.current) onCompact(false);
+        return;
+      }
+      // A flex child is one box however many lines it holds, so count the text's line boxes.
+      const range = document.createRange();
+      const wraps = [...nav.querySelectorAll("[data-label]")].some((el) => {
+        range.selectNodeContents(el);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1;
+      });
+      if (wraps) {
+        wrappedAt.current = window.innerWidth;
+        onCompact(true);
+      }
+    };
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, [compact, onCompact, plan, storeOn]);
   // Slide only once it has somewhere to slide from: the first paint just puts it there.
   useEffect(() => {
     const id = requestAnimationFrame(() => setArmed(true));
@@ -227,41 +281,58 @@ function DesktopNav() {
     <nav
       ref={navRef}
       aria-label="Main"
-      className="relative hidden items-stretch gap-7 self-stretch md:flex"
+      // The same glass capsule the phone's bottom bar is cut from.
+      className={`${NAV_GLASS} hidden h-11 items-stretch gap-0.5 rounded-full p-1 before:inset-x-5 md:flex`}
     >
       {tabs.map(({ tab, items, on }) =>
         items.length > 1 ? (
-          <TabMenu key={tab.url} tab={tab} items={items} active={on} pathname={pathname} />
+          <TabMenu
+            key={tab.url}
+            tab={tab}
+            items={items}
+            active={on}
+            pathname={pathname}
+            compact={compact}
+          />
         ) : (
           <div
             key={tab.url}
             data-active={on ? "true" : undefined}
-            className="relative flex items-stretch"
+            className="relative z-10 flex items-stretch"
           >
             <Link
               to={tab.url}
               aria-current={on ? "page" : undefined}
+              aria-label={compact ? tab.title : undefined}
+              title={compact ? tab.title : undefined}
               className={cn(
-                "flex items-center text-[15px] transition-colors",
+                "relative flex items-center rounded-full text-[14px] transition-colors",
+                compact ? "px-3" : "px-4",
                 on
                   ? "font-semibold text-foreground"
-                  : "font-medium text-muted-foreground hover:text-foreground",
+                  : "font-medium text-foreground/70 hover:text-foreground",
               )}
             >
-              {tab.title}
+              <TabLabel tab={tab} compact={compact} />
             </Link>
           </div>
         ),
       )}
-      {/* In the theme colour, on the bar's own bottom edge. */}
+      {/* Raised glass with the theme colour pooling up from its bottom edge, as on the phone. */}
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute -bottom-px h-0.5 rounded-full bg-primary",
-          armed && "transition-[left,width,opacity] duration-300 ease-out",
+          "seg-glass-pill pointer-events-none absolute inset-y-1 rounded-full",
+          armed &&
+            "transition-[left,width,opacity] duration-300 ease-out motion-reduce:transition-none",
           line ? "opacity-100" : "opacity-0",
         )}
-        style={{ left: line?.left ?? 0, width: line?.width ?? 0 }}
+        style={{
+          left: line?.left ?? 0,
+          width: line?.width ?? 0,
+          backgroundImage:
+            "radial-gradient(ellipse 65% 75% at 50% 112%, color-mix(in oklab, var(--primary) 45%, transparent), color-mix(in oklab, var(--primary) 14%, transparent) 55%, transparent 85%)",
+        }}
       />
     </nav>
   );
@@ -307,6 +378,8 @@ export function TopBar() {
     return () => window.removeEventListener(ADD_CAR_EVENT, on);
   }, []);
   const [fresh, setFresh] = useState(false);
+  /** The tabs' words no longer fit: every pill on the bar shows its icon instead. */
+  const [compact, setCompact] = useState(false);
 
   // A tab that was evicted mid-form comes back to the inventory, not to the
   // dialog, so the rescued draft needs saying so — otherwise it is safe but
@@ -347,7 +420,7 @@ export function TopBar() {
   }, [undoAt]);
 
   return (
-    <header className="app-top-bar sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border/30 bg-background/30 px-3 backdrop-blur-xl">
+    <header className="app-top-bar app-top-bar-float sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border/30 bg-background/30 px-3 backdrop-blur-xl md:px-5">
       {/* Desktop only. The bottom bar carries every destination the sidebar
           holds, so on a phone this opened a second copy of the navigation that
           was already under your thumb. Swiping in from the edge still works for
@@ -356,16 +429,21 @@ export function TopBar() {
         <HomeScreenMark className="w-[84px]" />
       </Link>
       {/* An invisible divider: room between the wordmark and the tabs, and the tabs and the search. */}
-      <span aria-hidden className="mx-3 hidden h-6 w-px md:block" />
-      <DesktopNav />
-      <span aria-hidden className="mx-3 hidden h-6 w-px md:block" />
+      <span aria-hidden className="mx-2 hidden h-6 w-px md:block" />
+      <DesktopNav compact={compact} onCompact={setCompact} />
+      <span aria-hidden className="mx-2 hidden h-6 w-px md:block" />
       {/* The search bar follows the tabs. A phone searches from the bottom bar. */}
       <SearchBox className="hidden max-w-md md:block" />
       {/* A phone's wordmark. On a desktop it sits in front of the menu button. */}
       <Link to="/" aria-label="VIIV home" className="shrink-0 md:hidden">
         <HomeScreenMark className="w-[80px]" />
       </Link>
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="relative isolate ml-auto flex items-center gap-1.5 md:p-1">
+        {/* On a desktop the actions sit in a glass capsule of their own, like the phone's Search circle. */}
+        <span
+          aria-hidden
+          className={`${NAV_GLASS} !pointer-events-none !absolute inset-0 -z-10 hidden rounded-full before:inset-x-5 md:block`}
+        />
         {/* Only while it means something: it shows itself when there is
             something to reverse and withdraws half a minute later. */}
         {undoLabel && fresh && (
@@ -387,7 +465,10 @@ export function TopBar() {
           aria-label="Add car"
           // Exactly the height of the bell and the avatar (36px); the glow is held in close so the button does
           // not read taller than they are.
-          className="relative hidden h-9 gap-1.5 rounded-full px-3.5 md:inline-flex !shadow-[0_1px_0_oklch(1_0_0/0.5)_inset,0_5px_10px_-6px_var(--primary)]"
+          className={cn(
+            "relative hidden h-9 gap-1.5 rounded-full md:inline-flex !shadow-[0_1px_0_oklch(1_0_0/0.5)_inset,0_5px_10px_-6px_var(--primary)]",
+            compact ? "w-9 px-0" : "px-3.5",
+          )}
           title={
             pendingDraft === "bulk"
               ? "You have an unfinished table of cars — pick up where you left off"
@@ -397,7 +478,7 @@ export function TopBar() {
           }
         >
           <Plus className="size-4.5" />
-          Add car
+          {!compact && "Add car"}
           {pendingDraft && (
             <span
               aria-label="Unfinished car saved"

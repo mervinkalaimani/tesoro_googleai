@@ -1083,6 +1083,17 @@ html:not(.dark) .app-top-bar {
   backdrop-filter: blur(30px) brightness(1.08);
   border-bottom-color: color-mix(in oklab, var(--primary) 22%, transparent);
 }
+/* Desktop: no band across the page. The bar's pieces float as glass capsules, the way the phone's
+   bottom bar does. While a table heading is pinned under it the band comes back (below), so no rows
+   show between the capsules above the heading. */
+@media (min-width: 768px) {
+  html:not([data-pinned]) .app-top-bar-float {
+    background-color: transparent;
+    border-bottom-color: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
 html[data-pinned] .app-top-bar,
 .pin-band-on {
   background-color: var(--pin-bg);
