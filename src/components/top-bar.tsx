@@ -421,6 +421,7 @@ export function TopBar() {
 
   return (
     <header className="app-top-bar app-top-bar-float sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border/30 bg-background/30 px-3 backdrop-blur-xl md:px-5">
+      <span aria-hidden className="top-bar-fade" />
       {/* Desktop only. The bottom bar carries every destination the sidebar
           holds, so on a phone this opened a second copy of the navigation that
           was already under your thumb. Swiping in from the edge still works for
@@ -438,12 +439,7 @@ export function TopBar() {
       <Link to="/" aria-label="VIIV home" className="shrink-0 md:hidden">
         <HomeScreenMark className="w-[80px]" />
       </Link>
-      <div className="relative isolate ml-auto flex items-center gap-1.5 md:p-1">
-        {/* On a desktop the actions sit in a glass capsule of their own, like the phone's Search circle. */}
-        <span
-          aria-hidden
-          className={`${NAV_GLASS} !pointer-events-none !absolute inset-0 -z-10 hidden rounded-full before:inset-x-5 md:block`}
-        />
+      <div className="ml-auto flex items-center gap-1.5">
         {/* Only while it means something: it shows itself when there is
             something to reverse and withdraws half a minute later. */}
         {undoLabel && fresh && (
@@ -463,11 +459,11 @@ export function TopBar() {
         <Button
           onClick={openAdd}
           aria-label="Add car"
-          // Exactly the height of the bell and the avatar (36px); the glow is held in close so the button does
+          // Exactly the height of the search field, the bell and the avatar (44px); the glow is held in close so the button does
           // not read taller than they are.
           className={cn(
-            "relative hidden h-9 gap-1.5 rounded-full md:inline-flex !shadow-[0_1px_0_oklch(1_0_0/0.5)_inset,0_5px_10px_-6px_var(--primary)]",
-            compact ? "w-9 px-0" : "px-3.5",
+            "relative hidden h-11 gap-1.5 rounded-full md:inline-flex !shadow-[0_1px_0_oklch(1_0_0/0.5)_inset,0_5px_10px_-6px_var(--primary)]",
+            compact ? "w-11 px-0" : "px-4",
           )}
           title={
             pendingDraft === "bulk"

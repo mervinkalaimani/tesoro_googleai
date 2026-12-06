@@ -1083,16 +1083,35 @@ html:not(.dark) .app-top-bar {
   backdrop-filter: blur(30px) brightness(1.08);
   border-bottom-color: color-mix(in oklab, var(--primary) 22%, transparent);
 }
-/* Desktop: no band across the page. The bar's pieces float as glass capsules, the way the phone's
+/* No band across the page, on a desktop or a phone. The bar's pieces float as glass capsules, the way the phone's
    bottom bar does. While a table heading is pinned under it the band comes back (below), so no rows
    show between the capsules above the heading. */
-@media (min-width: 768px) {
-  html:not([data-pinned]) .app-top-bar-float {
-    background-color: transparent;
-    border-bottom-color: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
+/* Behind the floating capsules, the iOS edge effect: what scrolls up under the bar is blurred and
+   dimmed most at the very top and fades back to clear by the bar's bottom edge, with no line where a
+   band would end. The pinned band (below) takes over while a table heading is pinned. */
+html:not([data-pinned]) .top-bar-fade {
+  position: absolute;
+  inset: 0 0 -2rem;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--background) 70%, transparent),
+    transparent
+  );
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-mask-image: linear-gradient(to bottom, #000 50%, transparent);
+  mask-image: linear-gradient(to bottom, #000 50%, transparent);
+}
+html[data-pinned] .top-bar-fade {
+  display: none;
+}
+html:not([data-pinned]) .app-top-bar-float {
+  background-color: transparent;
+  border-bottom-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 html[data-pinned] .app-top-bar,
 .pin-band-on {
