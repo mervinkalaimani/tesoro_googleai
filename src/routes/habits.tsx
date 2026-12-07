@@ -386,26 +386,27 @@ function HabitsPage() {
   return (
     <div className="mx-auto min-w-0 max-w-[1600px] space-y-3 overflow-x-clip p-3 md:p-6">
       <PageHeading title="Buying habits">
-        <div className="flex items-center gap-2 rounded-lg border border-border/70 bg-card/80 px-2.5 py-1.5 shadow-xs">
+        <div className="flex items-center gap-2.5">
+          <Label
+            htmlFor="hide-preorders"
+            className="flex cursor-pointer select-none items-center gap-1.5 text-sm font-medium text-foreground"
+          >
+            Hide pre-orders
+            {preOrderCount > 0 && (
+              <span className="text-xs font-normal tabular-nums text-muted-foreground">
+                {preOrderCount}
+              </span>
+            )}
+          </Label>
           <Switch
             id="hide-preorders"
+            className="data-[state=unchecked]:bg-foreground/15 [&>span]:bg-white"
             checked={hidePreOrders}
             onCheckedChange={(checked) => {
               setHidePreOrders(checked);
               setSelected(null);
             }}
           />
-          <Label
-            htmlFor="hide-preorders"
-            className="flex cursor-pointer select-none items-center gap-1.5 text-xs font-medium text-foreground"
-          >
-            <span>Hide pre-orders</span>
-            {preOrderCount > 0 && (
-              <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs font-normal tabular-nums text-muted-foreground">
-                {preOrderCount}
-              </span>
-            )}
-          </Label>
         </div>
       </PageHeading>
 
@@ -535,7 +536,8 @@ function HabitsPage() {
                 })}
               </div>
               <div className="flex gap-[6px]">
-                <div className="sticky left-0 z-10 mr-1.5 flex w-10 rounded-l-lg bg-white/70 backdrop-blur-md dark:bg-white/10 shrink-0 flex-col gap-[6px] pl-2 pr-1 text-xs font-medium text-muted-foreground border-r border-border/40">
+                {/* No panel behind the day names: the weeks scrolling under them blur and fade out instead. */}
+                <div className="sticky left-0 z-10 mr-1.5 flex w-10 shrink-0 isolate flex-col gap-[6px] pl-2 pr-1 text-xs font-medium text-muted-foreground before:pointer-events-none before:absolute before:inset-y-[-4px] before:left-0 before:-right-6 before:-z-10 before:bg-gradient-to-r before:from-card/60 before:to-transparent before:backdrop-blur-xl before:[mask-image:linear-gradient(to_right,#000_65%,transparent)]">
                   {DAYS.map((d, i) => (
                     <span key={i} className="h-5 leading-5 text-center">
                       {d}

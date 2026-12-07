@@ -1,17 +1,16 @@
 /**
- * What's new, twice: a mark in the top bar that goes away once read, and the
- * whole list in Settings.
+ * What's new, twice: a window with the latest build the first time the app opens
+ * after an update, and the whole list in Settings.
  *
- * The mark is deliberately temporary. A permanent button for a changelog earns
- * its place in the corner about once a fortnight; the rest of the time it is
- * furniture. So it appears when there is a build you have not seen, shows the
- * last two, and removes itself when you close it. Settings keeps everything.
+ * Only the newest build, never the history: whoever missed three builds wants to
+ * know where things stand now, and Settings has the rest behind "View all".
  */
-import { useState } from "react";
-import { Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useTourSettled } from "@/components/feature-tour";
 import { useAuth } from "@/lib/auth-store";
 import { cn } from "@/lib/utils";
 import {
@@ -19,73 +18,52 @@ import {
   readSeen,
   releasesFor,
   releasesSince,
+  stamp,
   writeSeen,
   type Release,
 } from "@/lib/whats-new";
 
-/** How many builds the top bar shows. The rest are in Settings. */
-const IN_THE_BAR = 2;
-
-export function WhatsNewStar() {
+export function WhatsNewModal() {
   const { isAdmin } = useAuth();
-  // Read once: a changelog does not change while the tab is open, and reading
-  // it in state is what lets the mark disappear the moment it is closed.
-  const [seen, setSeen] = useState(readSeen);
+  // Waits for the first-visit tour, so the two never open over each other.
+  const tourSettled = useTourSettled();
   const [open, setOpen] = useState(false);
+  const latest = releasesFor(isAdmin)[0];
 
-  // Whether to show the mark at all is one question; what it shows is another.
-  // It appears because there is a build you have not seen, and then shows the
-  // last two whatever you have seen — the one before is the context for the one
-  // you missed.
-  if (releasesSince(seen).length === 0) return null;
-  const fresh = releasesFor(isAdmin).slice(0, IN_THE_BAR);
-  if (fresh.length === 0) return null;
+  useEffect(() => {
+    if (tourSettled && latest && releasesSince(readSeen()).length > 0) setOpen(true);
+  }, [tourSettled, latest]);
 
+  const close = () => {
+    writeSeen(LATEST_BUILD);
+    setOpen(false);
+  };
+
+  if (!latest) return null;
   return (
-    <Popover
-      open={open}
-      onOpenChange={(v) => {
-        setOpen(v);
-        // Marked read on the way out rather than on the way in, or the panel
-        // would unmount from under whoever is reading it.
-        if (!v) {
-          writeSeen(LATEST_BUILD);
-          setSeen(LATEST_BUILD);
-        }
-      }}
-    >
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="glass-btn relative size-9 shrink-0 rounded-full md:size-11 hover:!bg-white/70 dark:hover:!bg-white/15"
-          title={`What's new in build ${LATEST_BUILD}`}
-          aria-label="What's new"
-        >
-          <Sparkles className="size-4.5" />
-          <span className="absolute right-1 top-1 size-2 rounded-full border-2 border-background bg-violet-500" />
-        </Button>
-      </PopoverTrigger>
-
-      <PopoverContent
-        align="end"
-        sideOffset={16}
-        className="card-elevated glass-pane w-[min(24rem,calc(100vw-1.5rem))] max-h-[min(32rem,calc(100svh-5rem))] overflow-y-auto !rounded-3xl p-0"
-      >
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-white/50 bg-white/40 px-4 py-3 backdrop-blur-xl dark:border-white/10 dark:bg-white/5">
-          <h2 className="text-sm font-semibold">What&apos;s new</h2>
-          <span className="text-xs text-muted-foreground">Build {LATEST_BUILD}</span>
+    <Dialog open={open} onOpenChange={(v) => !v && close()}>
+      <DialogContent className="max-h-[min(36rem,calc(100svh-3rem))] gap-0 overflow-hidden p-0 sm:max-w-md">
+        <div className="border-b border-border/60 px-5 pb-3 pt-5">
+          <DialogTitle className="text-lg font-bold tracking-tight">What&apos;s new</DialogTitle>
+          <DialogDescription className="mt-0.5 text-xs">
+            Build {latest.build} · {stamp(latest.at)}
+          </DialogDescription>
         </div>
-        <div className="space-y-4 px-3 py-3">
-          {fresh.map((r) => (
-            <ReleaseBlock key={r.build} release={r} />
-          ))}
-          <p className="border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
-            Everything that has changed is in Settings → What&apos;s new.
-          </p>
+        <div className="min-h-0 overflow-y-auto px-5 py-4">
+          <ChangeList release={latest} />
         </div>
-      </PopoverContent>
-    </Popover>
+        <div className="flex items-center justify-between gap-2 border-t border-border/60 px-5 py-3">
+          <Button asChild variant="ghost" size="sm" onClick={close}>
+            <Link to="/settings" search={{ tab: "whats_new" }}>
+              View all
+            </Link>
+          </Button>
+          <Button size="sm" className="rounded-full px-5" onClick={close}>
+            Got it
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -110,27 +88,33 @@ function ReleaseBlock({ release }: { release: Release }) {
   return (
     <div>
       <h3 className="text-sm font-semibold text-foreground">Build {release.build}</h3>
-      <ul className="mt-2 space-y-1.5">
-        {release.changes.map((c, i) => (
-          <li key={i} className="flex gap-2">
-            <span
-              aria-hidden="true"
-              className={cn(
-                "mt-1.5 size-1.5 shrink-0 rounded-full",
-                c.key ? "bg-primary" : "bg-muted-foreground/40",
-              )}
-            />
-            <span
-              className={cn(
-                "text-xs leading-relaxed",
-                c.key ? "font-medium text-foreground" : "text-muted-foreground",
-              )}
-            >
-              {c.text}
-            </span>
-          </li>
-        ))}
-      </ul>
+      <ChangeList release={release} className="mt-2" />
     </div>
+  );
+}
+
+function ChangeList({ release, className }: { release: Release; className?: string }) {
+  return (
+    <ul className={cn("space-y-1.5", className)}>
+      {release.changes.map((c, i) => (
+        <li key={i} className="flex gap-2">
+          <span
+            aria-hidden="true"
+            className={cn(
+              "mt-1.5 size-1.5 shrink-0 rounded-full",
+              c.key ? "bg-primary" : "bg-muted-foreground/40",
+            )}
+          />
+          <span
+            className={cn(
+              "text-xs leading-relaxed",
+              c.key ? "font-medium text-foreground" : "text-muted-foreground",
+            )}
+          >
+            {c.text}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

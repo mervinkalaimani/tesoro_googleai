@@ -65,7 +65,7 @@ export function PageHeading({
  * they are shown. Mixing them is how a page ends up with a status filter
  * between the sort dropdown and the view toggle.
  */
-/** Height of the top bar (matching h-14 / 3.5rem), which is what a sticky toolbar sits underneath. */
+/** Height of the top bar (h-14 / 3.5rem; h-16 from md), which is what a sticky toolbar sits underneath. */
 export const TOP_BAR_PX = "3.5rem";
 
 export function PageToolbar({
@@ -185,11 +185,12 @@ export function StickyBand({ children }: { children: ReactNode }) {
     const el = ref.current;
     if (!el) return;
     const check = () => {
-      // top-14 is where it sticks: pinned means it has reached that line.
+      // top-14 (top-16 from md) is where it sticks: pinned means it has reached that line.
+      const bar = window.innerWidth >= 768 ? 64 : 56;
       const r = el.getBoundingClientRect();
       // ...and still there: a band whose section has ended rides off with it, so it is not pinned.
       const room = (el.parentElement?.getBoundingClientRect().bottom ?? Infinity) - r.height;
-      setPinned(r.top <= 56 + 1 && window.scrollY > 0 && room > 56 + 1);
+      setPinned(r.top <= bar + 1 && window.scrollY > 0 && room > bar + 1);
     };
     check();
     window.addEventListener("scroll", check, { passive: true });
@@ -205,7 +206,7 @@ export function StickyBand({ children }: { children: ReactNode }) {
     // table headers (z-10/20) and under the top bar (z-40).
     <div
       ref={ref}
-      className={`sticky top-14 z-30 -mx-3 border-b px-3 py-2 transition-[background-color,border-color,backdrop-filter] duration-300 md:-mx-6 md:px-6 ${
+      className={`sticky top-14 z-30 -mx-3 border-b md:top-16 px-3 py-2 transition-[background-color,border-color,backdrop-filter] duration-300 md:-mx-6 md:px-6 ${
         pinned ? "pin-band-on border-border/40" : "border-transparent bg-transparent"
       }`}
     >

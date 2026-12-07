@@ -1,3 +1,4 @@
+import { softFetch } from "@/integrations/supabase/soften";
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 
@@ -26,7 +27,7 @@ async function handler({ request }: { request: Request }) {
       process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
       "sb_publishable_t8mahOsDrNTnt-YeFGkgTA_ugnPJrpu";
 
-    const client = createClient(SUPABASE_URL, supabaseKey);
+    const client = createClient(SUPABASE_URL, supabaseKey, { global: { fetch: softFetch } });
     const cleanId = carId.trim();
     const make = url.searchParams.get("make")?.trim();
     const model = url.searchParams.get("model")?.trim();

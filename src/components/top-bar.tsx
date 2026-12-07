@@ -32,7 +32,7 @@ import type { Diecast } from "@/lib/types";
 import { HomeScreenMark } from "@/components/brand-mark";
 import { SearchBox } from "@/components/search-box";
 import { NotificationCenter } from "@/components/notification-center";
-import { WhatsNewStar } from "@/components/whats-new";
+import { WhatsNewModal } from "@/components/whats-new";
 import { AccountButton } from "@/components/account-button";
 import { NAV_GLASS } from "@/components/nav-glass";
 import { CarFormDialog } from "@/components/car-form-dialog";
@@ -182,7 +182,7 @@ function TabMenu({
       {pos &&
         createPortal(
           <div
-            className="fixed top-14 z-50 pt-1.5 animate-in fade-in slide-in-from-top-1 duration-150"
+            className="fixed top-14 z-50 pt-1.5 md:top-16 animate-in fade-in slide-in-from-top-1 duration-150"
             style={{ left: pos.left }}
             onMouseEnter={show}
             onMouseLeave={hide}
@@ -446,7 +446,7 @@ export function TopBar() {
   }, [undoAt]);
 
   return (
-    <header className="app-top-bar app-top-bar-float sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border/30 bg-background/30 px-3 backdrop-blur-xl md:px-5">
+    <header className="app-top-bar app-top-bar-float sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border/30 bg-background/30 px-3 backdrop-blur-xl md:h-16 md:px-5 md:pt-2">
       <span aria-hidden className="top-bar-fade" />
       {/* Desktop only. The bottom bar carries every destination the sidebar
           holds, so on a phone this opened a second copy of the navigation that
@@ -506,7 +506,7 @@ export function TopBar() {
             />
           )}
         </Button>
-        <WhatsNewStar />
+        <WhatsNewModal />
         <NotificationCenter />
         {/* Reading right to left from the corner: who you are, then the thing
             you came to do. +, catalog, and avatar buttons share identical size with an additional 2pt spacing on desktop */}

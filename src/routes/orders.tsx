@@ -463,7 +463,7 @@ function OrdersTable({
   const td = "px-3 py-3";
   return (
     <div
-      className="card-elevated sticky top-[117px] max-h-[calc(100dvh-8.5rem)] overflow-y-auto overflow-x-hidden"
+      className="card-elevated sticky top-[125px] max-h-[calc(100dvh-9rem)] overflow-y-auto overflow-x-hidden"
       onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}
     >
       <table className="w-full min-w-[38rem] table-fixed text-xs [&_tr>:first-child]:pl-4 [&_tr>:last-child]:pr-4">
@@ -636,7 +636,7 @@ function ShipmentPanel({
   return (
     <aside
       aria-hidden={!open}
-      className="sticky top-[6.5rem] hidden shrink-0 self-start overflow-hidden transition-[width,padding,margin,opacity] duration-300 ease-out lg:block"
+      className="sticky top-[7rem] hidden shrink-0 self-start overflow-hidden transition-[width,padding,margin,opacity] duration-300 ease-out lg:block"
       // Rides 1rem under the sticky toolbar (56px bar + 49px toolbar), never touching it.
       // The clip that lets it slide from nothing would also cut the panel's shadow into a box, so the
       // column carries room for the shadow all round and takes it back in its margin: the layout is
