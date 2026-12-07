@@ -1,10 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent, type ReactElement } from "react";
-import { ArrowLeft, Check, Loader2, X } from "lucide-react";
+import { ArrowLeft, Check, Loader2, Mail, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   useAuth,
@@ -30,7 +29,7 @@ export const Route = createFileRoute("/login")({
  * account strictly needs, and everything that describes the person is gathered
  * afterwards, once they have committed to signing up.
  */
-type View = "signin" | "signup" | "signup-details" | "reset";
+type View = "signin" | "signup-details" | "reset";
 
 /** Brand marks are inlined: lucide has no trademarked provider logos. */
 function GoogleMark() {
@@ -65,8 +64,8 @@ function AppleMark() {
 }
 
 const PROVIDERS: { id: OAuthProvider; label: string; mark: () => ReactElement }[] = [
+  { id: "apple", label: "Continue with Apple", mark: AppleMark },
   { id: "google", label: "Continue with Google", mark: GoogleMark },
-  { id: "apple", label: "Apple", mark: AppleMark },
 ];
 
 function LoginPage() {
@@ -121,6 +120,10 @@ function LoginPage() {
   // is the wrong question. The form is what happens after the question is
   // answered.
   const showFaces = view === "signin" && faces.length > 0 && !chosen && !typing;
+  // The email form stays shut behind "Continue with email" while there is a
+  // provider to offer beside it; with none, or a face picked, it is the only way in.
+  const [emailOpen, setEmailOpen] = useState(false);
+  const formOpen = emailOpen || Boolean(chosen) || enabledProviders.length === 0;
 
   // Mr Tesoro is not on this page for anybody but whoever is building the app.
   // He opens every admin screen, so he exists only on a development build
@@ -198,21 +201,7 @@ function LoginPage() {
     setNotice(null);
 
     if (!email.trim() || !password) {
-      setError(
-        view === "signin"
-          ? "Enter your email or user ID, and your password."
-          : "Email and password are both required.",
-      );
-      return;
-    }
-
-    if (view === "signup") {
-      if (password.length < 8) {
-        setError("Password must be at least 8 characters.");
-        return;
-      }
-      // Nothing is created yet — step two collects the rest, then submits.
-      go("signup-details");
+      setError("Enter your email or user ID, and your password.");
       return;
     }
 
@@ -225,6 +214,21 @@ function LoginPage() {
     const res = await signIn(email, password);
     setBusy(false);
     if (!res.ok) setError(res.error ?? "Something went wrong. Try again.");
+  }
+
+  /** Create account: the same email and password, on to the details step. Nothing is created yet. */
+  function onCreate() {
+    setError(null);
+    setNotice(null);
+    if (!email.includes("@")) {
+      setError("Enter your email address to create an account.");
+      return;
+    }
+    if (password.length < 8) {
+      setError("Choose a password of at least 8 characters.");
+      return;
+    }
+    go("signup-details");
   }
 
   async function onDetails(e: FormEvent) {
@@ -310,7 +314,7 @@ function LoginPage() {
       <LoginCarWall className="lg:hidden" />
       <div className="relative flex flex-1 items-start justify-center px-4 pb-10 pt-[38dvh] lg:items-center lg:py-10 lg:pb-14">
         <div className="w-full max-w-sm">
-          <div className="mb-4 flex flex-col items-center text-center sm:mb-8 lg:items-start lg:text-left">
+          <div className="mb-4 flex flex-col items-center text-center sm:mb-8 lg:mb-10">
             {/* The splash mark, whole: diamond and lettering drawn together and
               spaced by whoever drew them. A signed-out visit renders the splash
               and then redirects here, so this page now shows the same thing the
@@ -323,11 +327,7 @@ function LoginPage() {
             </h1>
             {/* The mark and the line about the app are on the car wall beside it. */}
             <h1 className="hidden text-5xl font-extrabold uppercase tracking-tight lg:block">
-              {view === "reset"
-                ? "Reset"
-                : view === "signup" || view === "signup-details"
-                  ? "Sign up"
-                  : "Sign in"}
+              {view === "reset" ? "Reset" : view === "signup-details" ? "Sign up" : "Sign in"}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
               {view === "reset"
@@ -462,7 +462,7 @@ function LoginPage() {
                 {busy ? <Loader2 className="size-4 animate-spin" /> : null}
                 Create account
               </Button>
-              <Button type="button" variant="ghost" className="w-full" onClick={() => go("signup")}>
+              <Button type="button" variant="ghost" className="w-full" onClick={() => go("signin")}>
                 <ArrowLeft className="size-4" />
                 Back
               </Button>
@@ -510,96 +510,73 @@ function LoginPage() {
                 </div>
               )}
 
-              {!chosen && (
-                <Tabs value={view} onValueChange={(v) => go(v as View)}>
-                  <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="signin">Sign in</TabsTrigger>
-                    <TabsTrigger value="signup">Create account</TabsTrigger>
-                  </TabsList>
-                </Tabs>
-              )}
-
-              {/* Only the providers this deployment actually has configured.
-                A Google button on an install where Google was never set up in
-                the Supabase dashboard does not fail politely — it hands the
-                person a Supabase error page and no way back. Both default to
-                off, and the owner turns them on in Settings once they work.
-
-                Nothing renders until the answer is in, so the buttons never
-                appear and then vanish. */}
-              {!chosen && enabledProviders.length > 0 && (
-                <>
-                  {/* One pair of buttons for both tabs: with a provider, signing
-                    in and signing up are the same action. */}
-                  <div
-                    className={`mt-6 grid gap-3 ${
-                      enabledProviders.length > 1 ? "grid-cols-2" : "grid-cols-1"
-                    }`}
+              {/* One button per way in: Apple and Google (only the ones this deployment has
+                configured — a provider never set up in the Supabase dashboard hands the
+                person an error page and no way back), then email, which opens the form.
+                With a provider, signing in and signing up are the same action. */}
+              {!formOpen && (
+                <div className="grid gap-2 sm:gap-3">
+                  {enabledProviders.map(({ id, label, mark: Mark }) => (
+                    <Button
+                      key={id}
+                      type="button"
+                      variant="outline"
+                      className="w-full gap-2"
+                      disabled={oauthBusy !== null || busy}
+                      onClick={() => void onProvider(id)}
+                    >
+                      {oauthBusy === id ? <Loader2 className="size-4 animate-spin" /> : <Mark />}
+                      {label}
+                    </Button>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full gap-2"
+                    disabled={oauthBusy !== null || busy}
+                    onClick={() => {
+                      setEmailOpen(true);
+                      window.setTimeout(() => document.getElementById("email")?.focus(), 0);
+                    }}
                   >
-                    {enabledProviders.map(({ id, label, mark: Mark }) => (
-                      <Button
-                        key={id}
-                        type="button"
-                        variant="outline"
-                        className="w-full gap-2"
-                        disabled={oauthBusy !== null || busy}
-                        onClick={() => void onProvider(id)}
-                      >
-                        {oauthBusy === id ? <Loader2 className="size-4 animate-spin" /> : <Mark />}
-                        {label}
-                      </Button>
-                    ))}
-                  </div>
-
-                  <div className="my-5 flex items-center gap-3">
-                    <span className="h-px flex-1 bg-border" />
-                    <span className="text-xs uppercase tracking-wider text-muted-foreground">
-                      or use a password
-                    </span>
-                    <span className="h-px flex-1 bg-border" />
-                  </div>
-                </>
+                    <Mail className="size-4" />
+                    Continue with email
+                  </Button>
+                  {errorBox}
+                </div>
               )}
-              {(chosen || enabledProviders.length === 0) && <div className="mt-6" />}
 
-              <form onSubmit={onCredentials} className="space-y-4">
-                <div className={chosen ? "hidden" : "space-y-2"}>
-                  <Label htmlFor="email">{view === "signin" ? "Email or user ID" : "Email"}</Label>
-                  <Input
-                    id="email"
-                    // Sign-in accepts a user ID too, so it can't be type="email".
-                    type={view === "signin" ? "text" : "email"}
-                    autoComplete={view === "signin" ? "username" : "email"}
-                    placeholder={view === "signin" ? "Email or user ID" : "you@example.com"}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                </div>
+              {formOpen && (
+                <form onSubmit={onCredentials} className="space-y-3 sm:space-y-4 lg:space-y-6">
+                  <div className={chosen ? "hidden" : "space-y-2"}>
+                    <Label htmlFor="email">Email or user ID</Label>
+                    <Input
+                      id="email"
+                      // Signing in accepts a user ID too, so it can't be type="email".
+                      type="text"
+                      autoComplete="username"
+                      placeholder="Email or user ID"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                    />
+                  </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    autoComplete={view === "signin" ? "current-password" : "new-password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
-                  {view === "signup" ? (
-                    <p className="text-xs text-muted-foreground">At least 8 characters.</p>
-                  ) : null}
-                </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="password">Password</Label>
+                    <Input
+                      id="password"
+                      type="password"
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                    />
+                  </div>
 
-                {/* Sign-in only. Creating an account signs you in as part of the
-                  same act, and asking someone to decide how long it should last
-                  before they have one is a question about nothing yet.
-
-                  Unticked, the session is kept in sessionStorage instead of
-                  localStorage, so closing the browser ends it. Ticked — the
-                  default — it survives, which is what it has always done. */}
-                {view === "signin" ? (
+                  {/* Unticked, the session is kept in sessionStorage instead of
+                    localStorage, so closing the browser ends it. Ticked — the
+                    default — it survives, which is what it has always done. */}
                   <label className="flex cursor-pointer items-center gap-2 text-sm">
                     <Checkbox
                       checked={remember}
@@ -611,22 +588,36 @@ function LoginPage() {
                       — stay signed in on this device
                     </span>
                   </label>
-                ) : null}
 
-                {errorBox}
-                {noticeBox}
+                  {errorBox}
+                  {noticeBox}
 
-                <Button type="submit" className="w-full" disabled={busy || oauthBusy !== null}>
-                  {busy ? <Loader2 className="size-4 animate-spin" /> : null}
-                  {view === "signin" ? "Sign in" : "Continue"}
-                </Button>
+                  {/* Continue signs in with what is typed; Create account takes the same
+                    email and password on to the details step. Someone picked from the
+                    faces already has an account, so they only get Continue. */}
+                  <div className="flex gap-2 sm:gap-3">
+                    {!chosen && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="flex-1"
+                        disabled={busy || oauthBusy !== null}
+                        onClick={onCreate}
+                      >
+                        Create account
+                      </Button>
+                    )}
+                    <Button type="submit" className="flex-1" disabled={busy || oauthBusy !== null}>
+                      {busy ? <Loader2 className="size-4 animate-spin" /> : null}
+                      Continue
+                    </Button>
+                  </div>
 
-                {/* The second way to the same screen. The link by the Password
-                  label is where it belongs while you are filling the form in,
-                  and is also four words of small grey type beside a label —
-                  easy to miss entirely if the reason you are here is that the
-                  password is the part you have lost. */}
-                {view === "signin" ? (
+                  {/* The second way to the same screen. The link by the Password
+                    label is where it belongs while you are filling the form in,
+                    and is also four words of small grey type beside a label —
+                    easy to miss entirely if the reason you are here is that the
+                    password is the part you have lost. */}
                   <p className="text-center text-xs text-muted-foreground">
                     Forgotten your password?{" "}
                     <button
@@ -640,18 +631,16 @@ function LoginPage() {
                       Email me a reset link
                     </button>
                   </p>
-                ) : null}
-              </form>
-              {view === "signin" && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="mt-4 w-full"
-                  onClick={() => enterGuest("guest")}
-                >
-                  Try the demo
-                </Button>
+                </form>
               )}
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-3 w-full sm:mt-4 lg:mt-6"
+                onClick={() => enterGuest("guest")}
+              >
+                Try the demo
+              </Button>
             </>
           )}
         </div>
