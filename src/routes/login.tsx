@@ -297,7 +297,7 @@ function LoginPage() {
     // 100dvh, not 100vh. On a phone 100vh is the viewport with the browser's
     // chrome *retracted*, which is taller than what you are looking at — so the
     // page centred itself against a box bigger than the screen, pushing the
-    // middle of it down and putting Guest Mode, which hangs off the bottom,
+    // middle of it down and putting the small print, which hangs off the bottom,
     // below the fold. Nothing on this page needs scrolling; it only looked as
     // though it did.
     // Not overflow-hidden: on a short phone with both provider buttons showing,
@@ -641,9 +641,8 @@ function LoginPage() {
         )}
       </div>
 
-      {/* The small print, and beside it the way in for anyone who wants to look
-          around before signing up. All three are deliberately faint: none of
-          them competes with the form above. Both documents are readable without
+      {/* The small print, deliberately faint so it never competes with the form
+          above; Try the demo is the way in for anyone who wants to look around. Both documents are readable without
           an account, which is the point of asking somebody to accept them. */}
       <div className="absolute inset-x-0 bottom-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-4 text-xs text-muted-foreground/75">
         <Link to="/privacy" className="underline underline-offset-2 hover:text-muted-foreground">
@@ -653,14 +652,6 @@ function LoginPage() {
         <Link to="/terms" className="underline underline-offset-2 hover:text-muted-foreground">
           Terms &amp; Conditions
         </Link>
-        <span aria-hidden>·</span>
-        <button
-          type="button"
-          onClick={() => enterGuest("guest")}
-          className="underline underline-offset-2 transition-colors hover:text-muted-foreground"
-        >
-          Guest Mode
-        </button>
         {fullDemo && (
           <>
             <span aria-hidden>·</span>

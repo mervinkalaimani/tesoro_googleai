@@ -59,25 +59,29 @@ export const HELP_DEFAULTS: HelpContent = {
   privacy: `VIIV is a tracker for a diecast collection. It is run by one person,
 not by a company, and it does not sell anything about you to anybody.
 
-Last updated: November 2026.
+Last updated: December 2026.
 
 ## What is stored
 Your account holds your name, email address, and anything you choose to add to
-your profile — a phone number, a date of birth, a picture. Your collection
+your profile — a phone number, a date of birth, a picture. If you sign in with
+Google or Apple, that service tells this app your name and email address and
+confirms it is you; your password for it is never seen here. Your collection
 holds what you have told it: the cars, what you paid, who you bought from, the
 dates, your notes, and your photographs.
 
 If you are on a paid plan, the account also holds which plan, when it started,
 how long it runs for, whether you have asked for one, whether you have said you
-are not renewing, and whether you have used your free trial. No card number,
-expiry date or billing address is ever held, because none is ever typed into
-this app — see Paying in the terms.
+are not renewing, and whether you have used your free trial.
 
 Your theme and accent colour are saved with your account, so they follow you to
 another device. The other display choices stay on the device you made them on
 and are not sent anywhere: which shelves and summary cards the home page shows,
 whether amounts are hidden, and what you said you use VIIV for. That last one
 only decides which details are shown. Nothing is deleted when you change it.
+
+A few things stay in your browser and nowhere else: which build of What's new
+you have already read, and, if you tried the demo, the made-up collection it
+showed you.
 
 Two counts are kept because they are limits: how many card scans you have used
 this month, and the day a collection first went over the free car limit.
@@ -86,17 +90,32 @@ this month, and the day a collection first went over the free car limit.
 Your collection is yours. It is readable and editable by your account alone,
 enforced by the database itself rather than by the app being polite about it.
 
-Two things are shared on purpose, because the app would not work otherwise. The
+Three things are shared on purpose, because the app would not work otherwise. The
 catalogue — what a casting is: brand, make, model, colour, series, car number,
 retail price — is visible to everybody, so nobody has to type the same car
 twice. And a pre-order you place tells other collectors that the casting is
 coming, and later that it has been released. Neither of those carries what you
-paid, who you bought from, when it arrived, or your photographs.
+paid, who you bought from, when it arrived, or your photographs. The third is the
+list of shops, described under Sellers below.
 
 Administrators can see the list of accounts — name, email, when you joined,
 when you last signed in, how many cars you hold and which plan you are on — so
-that accounts can be approved and plans granted. They cannot read your
-collection.
+that accounts can be approved and plans granted. They cannot open your
+collection. They can read the activity log described below, which is how a
+mistake gets traced and put right, and they see the payments made for plans.
+
+## Activity log
+Every change to a car in your collection, or to a catalogue entry, is recorded:
+which car, which fields changed from what to what, when, and who made the
+change. You can read the log for your own cars; administrators can read all of
+it. Nobody can edit it. Deleting your account deletes your log with it.
+
+## Sellers
+The shops you buy from can be given a page: the shop's name, the owner's name, a
+phone number, a WhatsApp number and a location. That list is shared, because
+collectors buy from the same shops and one correction should fix it for
+everybody. Who last changed an entry is recorded. What you bought from a shop
+and what you paid stays in your own collection, visible to you alone.
 
 ## Photographs
 Pictures you upload are resized and have their embedded metadata removed before
@@ -128,6 +147,22 @@ If you send one, it stores what you wrote, which build you were running and
 which screen you were on, attached to your account so it can be answered. It is
 read by administrators and by nobody else.
 
+## Paying for a plan
+When you pay in the app, the payment window is
+Razorpay's, and what you type into it goes to Razorpay, not to VIIV. What is kept
+here is the plan, its length, the amount, Razorpay's reference numbers for the
+order and the payment, whether it went through, and when.
+
+If you pay by scanning a QR code instead, the screenshot of the payment you send
+back is stored so an administrator can check it. It is removed if you withdraw
+the request.
+
+## VIIV Shop
+Where VIIV Shop is switched on, it is a preview. Its shops, listings, orders,
+auctions and raffles are made-up examples kept in your browser, and no money
+moves. Something you "buy" there is added to your own collection as a car from
+VIIV Shop, like any other car, and cancelling the order takes it out again.
+
 ## Notifications
 If you turn notifications on, your browser gives this app a subscription
 address for that device, which is stored so something can be sent to it.
@@ -142,13 +177,15 @@ advertising code anywhere in the app.
 The app runs on hosting and database services provided by third parties, who
 store the data on their machines under their own security terms. Card scanning
 and photo lookup, when you use them, send the image or the search words to the
-provider configured for that feature, and nothing else.
+provider configured for that feature, and nothing else. Payments go through
+Razorpay, and signing in with Google or Apple goes through them.
 
 ## How long it is kept
 For as long as you keep the account. Cars put away because a free collection is
 over the limit are not deleted — they are hidden, and they come back in full if
-the account goes onto a paid plan. Feature requests and bug reports are kept so
-there is a record of what was asked for.
+the account goes onto a paid plan. Payment records are kept as receipts.
+Feature requests and bug reports are kept so there is a record of what was
+asked for.
 
 ## Your choices
 You can correct anything about yourself from Settings, and you can export your
@@ -161,11 +198,16 @@ the same person who runs the app, through Contact Us.`,
   terms: `VIIV is offered to collectors as-is, and these terms are meant to be
 read once and then forgotten.
 
-Last updated: October 2026.
+Last updated: December 2026.
 
 ## Your account
 Accounts are approved by hand. Keep your password to yourself, and tell the
-owner if you think somebody else has it. You are responsible for what is done
+owner if you think somebody else has it. Signing in with Google or Apple is the
+same account, under those services' own terms as well.
+
+Try the demo opens a made-up collection so you can look around first. Nothing
+you change there is kept beyond your browser, and none of it is anybody's real
+collection. You are responsible for what is done
 from your account.
 
 ## What you record
@@ -182,6 +224,12 @@ adds it for all of us, so file it as it is on the card rather than as you would
 like it to read. An admin may correct, merge or remove an entry that is wrong
 or duplicated.
 
+## Sellers
+The list of shops is shared in the same way. Add a shop's business details — its
+name, the number it takes orders on, where it is — and nothing about anybody
+that they have not made public themselves. An admin may correct or remove an
+entry.
+
 ## Plans
 There is a free plan and there are paid ones. What each includes — how many
 cars you may add, how many card scans a month, and which sections are open — is
@@ -189,10 +237,12 @@ shown on the plans screen in the app, and that screen is the current answer
 rather than anything written here.
 
 ## Paying
-Nothing is charged inside this app. Asking for a plan tells the administrators,
-and a payment link is sent to you by email; the payment itself happens with
-whoever provides that link, under their terms, and this app never sees or holds
-your card details.
+There are two ways to pay, and the plan dialog shows which are open. Paying in
+the app opens Razorpay's checkout: the payment happens with Razorpay, under its
+terms, and this app never sees or holds your card or bank details. A plan starts
+once Razorpay confirms the payment, not when the window closes. Or ask for a
+plan, and an administrator sends you a QR code to pay; send back the screenshot
+of the payment, and the plan starts once it has been checked.
 
 A plan runs for the length it was bought for and then ends. It does not renew
 itself and nothing is taken automatically, so there is nothing to cancel in the
@@ -222,11 +272,17 @@ argued with. A plan already largely used is not usually refunded.
 Prices can change. A change applies to what you buy next, never to a plan you
 have already paid for.
 
+## VIIV Shop
+Where VIIV Shop is switched on, it is a preview, not a shop. Its sellers,
+listings, prices, auctions and raffles are examples, nothing in it is for sale,
+nothing is delivered, and no money is taken. It may be switched off or reset at
+any time.
+
 ## What this is not
 VIIV is a record of what you own, not a valuation, not an insurance document,
 and not financial advice. Retail prices in the catalogue are a reference figure
-somebody typed in, not an appraisal, and nothing here is an offer to buy or
-sell anything.
+somebody typed in, not an appraisal, and nothing here — VIIV Shop included — is
+an offer to buy or sell anything.
 
 ## Availability
 This is a personal project. It may be offline, it may lose a feature you liked,
