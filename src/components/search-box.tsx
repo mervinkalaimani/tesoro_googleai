@@ -162,7 +162,7 @@ export function SearchBox({
 
   return (
     <div ref={containerRef} className={cn("relative max-w-2xl flex-1 md:ml-2", className)}>
-      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-foreground/70" />
+      <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-foreground/70" />
       <Input
         ref={inputRef}
         value={query}
@@ -189,12 +189,12 @@ export function SearchBox({
         // would sit on top of it.
         placeholder=""
         aria-label={onUsers ? "Search users" : "Search cars"}
-        className={cn("search-glass", query ? "pl-9 pr-24" : "pl-9 pr-18")}
+        className={cn("search-glass h-11 rounded-full", query ? "pl-10 pr-24" : "pl-10 pr-18")}
       />
       {!query && (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-y-0 left-9 flex items-center gap-1.5 overflow-hidden pr-20 text-sm text-foreground/70"
+          className="pointer-events-none absolute inset-y-0 left-10 flex items-center gap-1.5 overflow-hidden pr-20 text-sm text-foreground/70"
         >
           <span className="shrink-0">{onUsers ? "Search users" : "Search"}</span>
           {!onUsers && (

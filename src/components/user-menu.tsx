@@ -51,13 +51,13 @@ export function UserMenu({ sidebar = false }: { sidebar?: boolean }) {
             sidebar
               ? // The foot of the sidebar: the face and the name when open, the face alone on the rail.
                 "flex h-11 w-full items-center gap-2.5 overflow-hidden rounded-md px-1.5 text-left outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:!px-0"
-              : "size-9 rounded-full outline-none ring-offset-background transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 shrink-0 flex items-center justify-center"
+              : "size-9 md:size-11 rounded-full outline-none ring-offset-background transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 shrink-0 flex items-center justify-center"
           }
         >
           <TierAvatar
             url={profile?.avatar_url}
             initials={initialsOf(name, display)}
-            className="size-9 shrink-0 border-2 border-white/80 shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_6px_16px_-6px_rgba(0,0,0,0.35)] dark:border-white/20"
+            className="size-9 md:size-11 shrink-0 border-2 border-white/80 shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_6px_16px_-6px_rgba(0,0,0,0.35)] dark:border-white/20"
             fallbackClassName="bg-muted text-xs font-semibold"
           />
           {sidebar && (
