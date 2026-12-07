@@ -107,16 +107,18 @@ function CarBelts({ rows: count, card, top }: { rows: number; card: string; top:
 /** The left half of the sign-in page on a wide screen. */
 export function LoginShowcase({ className }: { className?: string }) {
   return (
-    <aside
-      aria-hidden
-      className={cn(
-        "relative overflow-hidden rounded-[2rem] bg-[linear-gradient(160deg,#17110d,#0b0908_70%)]",
-        className,
-      )}
-    >
-      <div className="absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent,#000_22%,#000_62%,transparent_88%)]">
-        <CarBelts rows={7} card="w-36" top="top-[42%]" />
+    <aside aria-hidden className={cn("relative", className)}>
+      {/* No hard right edge: the wall runs a little past the panel, blurring and fading
+          out as it goes, so it bleeds part way into the form's side. */}
+      <div className="pointer-events-none absolute inset-y-0 -right-[25%] left-0 overflow-hidden rounded-l-[2rem] bg-[linear-gradient(160deg,#17110d,#0b0908_70%)] [mask-image:linear-gradient(to_right,#000_45%,transparent_90%)]">
+        <div className="absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent,#000_22%,#000_62%,transparent_88%)]">
+          <CarBelts rows={7} card="w-36" top="top-[42%]" />
+        </div>
       </div>
+      {/* Its own layer, outside the faded one: a backdrop blur inside a masked box blurs the
+          whole box in Chromium, whatever its own mask says. It reaches well past the wall,
+          so its own edge lands on bare background and leaves no line. */}
+      <div className="pointer-events-none absolute inset-y-0 -right-[45%] left-0 backdrop-blur-xl [mask-image:linear-gradient(to_right,transparent_25%,#000_50%)]" />
       <HomeScreenMark className="absolute left-10 top-10 w-36 !text-white" />
       <p className="absolute bottom-10 left-10 text-5xl font-extrabold uppercase tracking-tight text-white">
         Your collection,
