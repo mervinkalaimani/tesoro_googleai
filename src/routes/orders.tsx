@@ -719,7 +719,7 @@ function OrdersPage() {
   const memberIds = useMemo(() => packMemberIds(packMembers), [packMembers]);
   const loading = useCarsRefresh().refreshing && cars.length === 0;
   const drawer = useCarDrawer();
-  const docked = useMinWidth(1180);
+  const docked = useMinWidth(1024);
   /** Room for a table; a phone keeps the cards. */
   const wide = useMinWidth(640);
   /** The order whose cars are in the side panel. */
