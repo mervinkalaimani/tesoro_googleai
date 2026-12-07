@@ -1,25 +1,18 @@
 /**
- * The left half of the sign-in page on a wide screen: a lit display shelf that
- * fills itself with verified, photographed cars from the catalogue, one at a time,
- * in no order, and then keeps swapping one out for another.
+ * The sign-in page's car wall. On a wide screen (LoginShowcase) it fills the left half
+ * as rows of cards tilted 30°, each row drifting the other way from the one above. On
+ * a phone (LoginCarWall) the same wall runs across the top of the screen.
  *
- * Catalogue photos are blister cards, so the shelf holds cards upright the way a
- * collector's does. With no catalogue to hand (a first visit with the database
- * unreachable) it shows coloured silhouettes rather than an empty shelf.
+ * Both use verified, photographed cars from the catalogue (blister cards, so the cards
+ * stand upright). With no catalogue to hand (a first visit with the database
+ * unreachable) they show coloured silhouettes rather than nothing.
  */
 import { useEffect, useMemo, useState } from "react";
 
-import { HomeScreenMark } from "@/components/brand-mark";
+import { HomeScreenMark, SplashMark } from "@/components/brand-mark";
 import type { CatalogCar } from "@/lib/catalog";
 import { useCatalog } from "@/lib/catalog-store";
 import { cn } from "@/lib/utils";
-
-const ROWS = 3;
-const PER_ROW = 5;
-const SLOTS = ROWS * PER_ROW;
-/** How often a car lands while the shelf fills, and how often one is swapped once it is full. */
-const FILL_MS = 650;
-const SWAP_MS = 2200;
 
 type Shown = { car: Pick<CatalogCar, "name" | "colour" | "image_url">; n: number };
 
@@ -45,98 +38,88 @@ const STAND_INS: Shown["car"][] = [
   ["McLaren F1", "Silver"],
 ].map(([name, colour]) => ({ name, colour, image_url: null }));
 
-const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
-
-export function LoginShowcase({ className }: { className?: string }) {
+/** Verified castings only (checked against the maker's site, or by an admin), with a photo. */
+function useShowcasePool() {
   const { catalog } = useCatalog();
-  // Verified castings only (checked against the maker's site, or by an admin), and only
-  // those with a photo: the shelf is the catalogue at its best.
-  const pool = useMemo(() => {
+  return useMemo(() => {
     const verified = catalog.filter((c) => c.image_url && c.synced_at);
     return verified.length ? verified : STAND_INS;
   }, [catalog]);
+}
 
-  const [slots, setSlots] = useState<(Shown | null)[]>(() => Array(SLOTS).fill(null));
+const BELT_CARS = 10;
+
+/**
+ * Rows of cards tilted 30°, each sliding the other way from the one above. Each row is
+ * two copies end to end, so sliding it by half loops without a seam.
+ */
+function CarBelts({ rows: count, card, top }: { rows: number; card: string; top: string }) {
+  const pool = useShowcasePool();
+  // Filled after mount: the shuffle (and the cached catalogue) would not match the server's render.
+  const [rows, setRows] = useState<Shown["car"][][]>([]);
 
   useEffect(() => {
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let n = 0;
-    const next = (taken: (Shown | null)[]): Shown => {
-      const onShelf = new Set(taken.map((s) => s?.car.name));
-      const fresh = pool.filter((c) => !onShelf.has(c.name));
-      return { car: pick(fresh.length ? fresh : pool), n: ++n };
-    };
-    if (still) {
-      setSlots((prev) => prev.reduce<(Shown | null)[]>((acc) => [...acc, next(acc)], []));
-      return;
-    }
-    let timer = 0;
-    const tick = () => {
-      let full = false;
-      setSlots((prev) => {
-        const empty = prev.flatMap((s, i) => (s ? [] : [i]));
-        full = empty.length <= 1;
-        const at = empty.length ? pick(empty) : Math.floor(Math.random() * SLOTS);
-        const out = [...prev];
-        out[at] = next(prev);
-        return out;
-      });
-      timer = window.setTimeout(tick, full ? SWAP_MS : FILL_MS);
-    };
-    timer = window.setTimeout(tick, 300);
-    return () => window.clearTimeout(timer);
-  }, [pool]);
+    const deck = [...pool].sort(() => Math.random() - 0.5);
+    setRows(
+      Array.from({ length: count }, (_, r) =>
+        Array.from({ length: BELT_CARS }, (_, i) => deck[(r * BELT_CARS + i) % deck.length]),
+      ),
+    );
+  }, [pool, count]);
 
+  return (
+    <div
+      className={cn(
+        "absolute left-1/2 w-[170%] -translate-x-1/2 -translate-y-1/2 -rotate-[30deg] space-y-2 lg:space-y-3",
+        top,
+      )}
+    >
+      {rows.map((cars, r) => (
+        <div
+          key={r}
+          className={cn(
+            "flex w-max motion-reduce:animate-none",
+            r % 2 ? "animate-[belt-right_linear_infinite]" : "animate-[belt-left_linear_infinite]",
+          )}
+          style={{ animationDuration: `${70 + (r % 3) * 12}s` }}
+        >
+          {[...cars, ...cars].map((car, i) => (
+            <div
+              key={i}
+              className={cn(
+                "relative mr-2 aspect-[534/658] shrink-0 overflow-hidden rounded-lg lg:mr-3",
+                card,
+              )}
+            >
+              <WallCard car={car} />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The left half of the sign-in page on a wide screen. */
+export function LoginShowcase({ className }: { className?: string }) {
   return (
     <aside
       aria-hidden
       className={cn(
-        "relative flex-col overflow-hidden rounded-[2rem] bg-[radial-gradient(120%_80%_at_20%_0%,color-mix(in_oklab,var(--primary)_28%,transparent),transparent_60%),linear-gradient(160deg,#17110d,#0b0908_70%)] p-10 text-white",
+        "relative overflow-hidden rounded-[2rem] bg-[linear-gradient(160deg,#17110d,#0b0908_70%)]",
         className,
       )}
     >
-      <HomeScreenMark className="w-24 !text-white" />
-
-      <div className="my-auto space-y-7 py-8">
-        {Array.from({ length: ROWS }, (_, r) => (
-          <div key={r} className="relative">
-            <div className="grid grid-cols-5 items-end gap-4 px-3">
-              {slots.slice(r * PER_ROW, r * PER_ROW + PER_ROW).map((s, i) => (
-                <div key={i} className="aspect-[534/658]">
-                  {s && <ShelfCard key={s.n} car={s.car} />}
-                </div>
-              ))}
-            </div>
-            {/* The shelf: a lit glass edge with the cards' shadow on it. */}
-            <div className="mt-2 h-2.5 rounded-full bg-gradient-to-b from-white/30 to-white/5 shadow-[0_10px_24px_-6px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.45)]" />
-          </div>
-        ))}
+      <div className="absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent,#000_22%,#000_62%,transparent_88%)]">
+        <CarBelts rows={7} card="w-36" top="top-[42%]" />
       </div>
-
-      <p className="text-4xl font-extrabold uppercase leading-[1.05] tracking-tight">
+      <HomeScreenMark className="absolute left-10 top-10 w-36 !text-white" />
+      <p className="absolute bottom-10 left-10 text-5xl font-extrabold uppercase tracking-tight text-white">
         Your collection,
         <br />
         <span className="text-primary">on the shelf.</span>
       </p>
     </aside>
-  );
-}
-
-function ShelfCard({ car }: { car: Shown["car"] }) {
-  const [broken, setBroken] = useState(false);
-  return (
-    <div className="shelf-drop size-full overflow-hidden rounded-lg bg-white/5 shadow-[0_8px_18px_-6px_rgba(0,0,0,0.7)] ring-1 ring-white/10">
-      {car.image_url && !broken ? (
-        <img
-          src={car.image_url}
-          alt=""
-          className="size-full object-cover"
-          onError={() => setBroken(true)}
-        />
-      ) : (
-        <Silhouette name={car.name} colour={car.colour} />
-      )}
-    </div>
   );
 }
 
@@ -176,6 +159,40 @@ function Silhouette({ name, colour }: { name: string; colour?: string }) {
         <circle cx="152" cy="100" r="14" fill="#111" />
         <circle cx="152" cy="100" r="6" fill="#bfc3ca" />
       </svg>
+    </div>
+  );
+}
+
+/** The phone's version: the same wall across the top of the screen, fading out towards the form. */
+export function LoginCarWall({ className }: { className?: string }) {
+  return (
+    <div
+      aria-hidden
+      className={cn("pointer-events-none absolute inset-x-0 top-0 h-[38dvh]", className)}
+    >
+      <div className="absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_45%,transparent)]">
+        <CarBelts rows={6} card="w-24" top="top-1/2" />
+      </div>
+      {/* The mark sits on the wall's faded lower edge, where the form begins. */}
+      <SplashMark className="absolute bottom-0 left-1/2 w-44 -translate-x-1/2 sm:w-60" />
+    </div>
+  );
+}
+
+function WallCard({ car }: { car: Shown["car"] }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <div className="absolute inset-0 bg-[#1a1817]">
+      {car.image_url && !broken ? (
+        <img
+          src={car.image_url}
+          alt=""
+          className="size-full object-cover"
+          onError={() => setBroken(true)}
+        />
+      ) : (
+        <Silhouette name={car.name} colour={car.colour} />
+      )}
     </div>
   );
 }

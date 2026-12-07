@@ -16,7 +16,7 @@ import {
 import { useOAuthProviders } from "@/lib/deployment-settings";
 import { rememberSession, setRememberSession } from "@/integrations/supabase/session-storage";
 import { SplashMark } from "@/components/brand-mark";
-import { LoginShowcase } from "@/components/login-showcase";
+import { LoginCarWall, LoginShowcase } from "@/components/login-showcase";
 import { PhoneField } from "@/components/phone-field";
 import { Face, ProfilePicker } from "@/components/profile-picker";
 import { forgetProfile, knownProfiles, type KnownProfile } from "@/lib/known-profiles";
@@ -307,18 +307,21 @@ function LoginPage() {
     // On a wide screen the page splits: a shelf of cars on the left, the form on the right.
     <div className="relative flex min-h-[100dvh] bg-background lg:gap-4 lg:p-4">
       <LoginShowcase className="hidden lg:flex lg:w-[55%] lg:shrink-0" />
-      <div className="relative flex flex-1 items-center justify-center px-4 py-6 sm:py-10 lg:pb-14">
+      <LoginCarWall className="lg:hidden" />
+      <div className="relative flex flex-1 items-start justify-center px-4 pb-10 pt-[38dvh] lg:items-center lg:py-10 lg:pb-14">
         <div className="w-full max-w-sm">
-          <div className="mb-6 flex flex-col items-center text-center sm:mb-8 lg:items-start lg:text-left">
+          <div className="mb-4 flex flex-col items-center text-center sm:mb-8 lg:items-start lg:text-left">
             {/* The splash mark, whole: diamond and lettering drawn together and
               spaced by whoever drew them. A signed-out visit renders the splash
               and then redirects here, so this page now shows the same thing the
               page before it did rather than a rebuilt copy of it — an icon
               stacked over a wordmark, with the gap between them guessed at. */}
-            <h1 className="w-60 sm:w-72 lg:hidden">
+            {/* Drawn on the car wall above on a phone and on the shelf on a wide screen; kept
+                here, unseen, as the page's name for a screen reader. */}
+            <h1 className="sr-only lg:hidden">
               <SplashMark />
             </h1>
-            {/* The mark is on the shelf beside it, so the form side says what it is for, big. */}
+            {/* The mark and the line about the app are on the car wall beside it. */}
             <h1 className="hidden text-5xl font-extrabold uppercase tracking-tight lg:block">
               {view === "reset"
                 ? "Reset"
@@ -656,7 +659,7 @@ function LoginPage() {
         {/* The small print, deliberately faint so it never competes with the form
           above; Try the demo is the way in for anyone who wants to look around. Both documents are readable without
           an account, which is the point of asking somebody to accept them. */}
-        <div className="absolute inset-x-0 bottom-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-4 text-xs text-muted-foreground/75">
+        <div className="absolute inset-x-0 bottom-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-4 text-xs text-muted-foreground/75">
           <Link to="/privacy" className="underline underline-offset-2 hover:text-muted-foreground">
             Privacy Policy
           </Link>
