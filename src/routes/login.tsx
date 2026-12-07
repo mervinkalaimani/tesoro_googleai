@@ -631,6 +631,22 @@ function LoginPage() {
                       Email me a reset link
                     </button>
                   </p>
+
+                  {/* Back to Apple and Google — only when they are there to go back to. */}
+                  {!chosen && enabledProviders.length > 0 && (
+                    <button
+                      type="button"
+                      className="mx-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                      onClick={() => {
+                        setEmailOpen(false);
+                        setError(null);
+                        setNotice(null);
+                      }}
+                    >
+                      <ArrowLeft className="size-3.5" />
+                      Other ways to sign in
+                    </button>
+                  )}
                 </form>
               )}
               <Button

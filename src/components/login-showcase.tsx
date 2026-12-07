@@ -55,17 +55,21 @@ const BELT_CARS = 10;
  */
 function CarBelts({ rows: count, card, top }: { rows: number; card: string; top: string }) {
   const pool = useShowcasePool();
-  // Filled after mount: the shuffle (and the cached catalogue) would not match the server's render.
-  const [rows, setRows] = useState<Shown["car"][][]>([]);
+  // Shuffled after mount: the shuffle (and the cached catalogue) would not match the server's render.
+  const [deck, setDeck] = useState<Shown["car"][]>([]);
+  useEffect(() => setDeck([...pool].sort(() => Math.random() - 0.5)), [pool]);
 
-  useEffect(() => {
-    const deck = [...pool].sort(() => Math.random() - 0.5);
-    setRows(
-      Array.from({ length: count }, (_, r) =>
-        Array.from({ length: BELT_CARS }, (_, i) => deck[(r * BELT_CARS + i) % deck.length]),
-      ),
+  // A photo that will not load takes its car off the wall, rather than leaving an outline.
+  const [bad, setBad] = useState<ReadonlySet<string>>(new Set());
+  const onBroken = (url: string) => setBad((prev) => new Set(prev).add(url));
+
+  const rows = useMemo(() => {
+    const good = deck.filter((c) => !c.image_url || !bad.has(c.image_url));
+    if (!good.length) return [];
+    return Array.from({ length: count }, (_, r) =>
+      Array.from({ length: BELT_CARS }, (_, i) => good[(r * BELT_CARS + i) % good.length]),
     );
-  }, [pool, count]);
+  }, [deck, bad, count]);
 
   return (
     <div
@@ -91,7 +95,7 @@ function CarBelts({ rows: count, card, top }: { rows: number; card: string; top:
                 card,
               )}
             >
-              <WallCard car={car} />
+              <WallCard car={car} onBroken={onBroken} />
             </div>
           ))}
         </div>
@@ -179,17 +183,12 @@ export function LoginCarWall({ className }: { className?: string }) {
   );
 }
 
-function WallCard({ car }: { car: Shown["car"] }) {
-  const [broken, setBroken] = useState(false);
+function WallCard({ car, onBroken }: { car: Shown["car"]; onBroken: (url: string) => void }) {
+  const url = car.image_url;
   return (
     <div className="absolute inset-0 bg-[#1a1817]">
-      {car.image_url && !broken ? (
-        <img
-          src={car.image_url}
-          alt=""
-          className="size-full object-cover"
-          onError={() => setBroken(true)}
-        />
+      {url ? (
+        <img src={url} alt="" className="size-full object-cover" onError={() => onBroken(url)} />
       ) : (
         <Silhouette name={car.name} colour={car.colour} />
       )}
