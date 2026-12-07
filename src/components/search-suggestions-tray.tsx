@@ -1,11 +1,12 @@
 import { useMemo } from "react";
-import { ArrowUpRight, Car as CarIcon, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import type { Diecast } from "@/lib/types";
 import { filterRows, groupedSuggestions, parseQuery } from "@/lib/search";
 import { carSubLine } from "@/lib/car-subline";
 import { inrFull } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { RecentSearches } from "@/components/recent-searches";
+import { CarThumb } from "@/components/car-thumb";
 import { useCars } from "@/lib/cars-store";
 import { rarityOf } from "@/lib/rarity";
 import { isIso } from "@/lib/status";
@@ -94,7 +95,9 @@ export function SearchSuggestionsTray({
       role="listbox"
       aria-label="Search suggestions"
       className={cn(
-        "absolute left-0 right-0 top-full z-50 mt-1.5 max-h-[min(500px,70vh)] overflow-y-auto overscroll-contain rounded-2xl border border-border/80 bg-background/98 p-3 shadow-2xl backdrop-blur-xl transition-all duration-150 scrollbar-thin",
+        // The same glass pane as the bell's and What's new's popovers. It hangs from the field's left
+        // edge and ends where the field's row ends (the avatar), so it never runs past the bar.
+        "card-elevated glass-pane absolute left-0 top-full z-50 mt-2 max-h-[min(500px,70vh)] w-[var(--tray-w,28rem)] overflow-y-auto overscroll-contain !rounded-3xl p-4 animate-in fade-in slide-in-from-top-1 duration-150 scrollbar-thin",
         className,
       )}
       onMouseDown={(e) => {
@@ -102,12 +105,12 @@ export function SearchSuggestionsTray({
         e.preventDefault();
       }}
     >
-      <div className="space-y-3.5">
+      <div className="space-y-4">
         {/* Matching cars */}
         {matches.length > 0 && (
           <section>
             <div className="mb-1.5 flex items-baseline justify-between px-1">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 Matching Cars ({matches.length.toLocaleString()})
               </span>
               <button
@@ -118,45 +121,37 @@ export function SearchSuggestionsTray({
                 View all in list
               </button>
             </div>
-            <ul className="overflow-hidden rounded-xl border border-border/70 bg-card">
+            {/* Laid out like an order's cars on My Orders: photo, name and line, a hairline that starts
+                where the text starts and runs to the pane's edge, and a hover that fills the row edge to
+                edge. No frame round the list, and none round each car. */}
+            <ul className="-mx-4">
               {matches.slice(0, 5).map((car) => (
-                <li key={car.id} className="border-b border-border/50 last:border-b-0">
+                <li
+                  key={car.id}
+                  className="relative after:pointer-events-none after:absolute after:bottom-0 after:left-[4.75rem] after:right-0 after:h-px after:bg-border/60 last:after:hidden"
+                >
                   <button
                     type="button"
                     onClick={() => {
                       onClose();
                       onSelectCar(car);
                     }}
-                    className="group flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-muted/60 active:bg-muted"
+                    className="group relative flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-primary/[0.05]"
                   >
-                    {car.imageUrl ? (
-                      <img
-                        src={car.imageUrl}
-                        alt=""
-                        referrerPolicy="no-referrer"
-                        loading="lazy"
-                        decoding="async"
-                        className="size-9 shrink-0 rounded-md border border-border/50 bg-muted/40 object-cover"
-                      />
-                    ) : (
-                      <span className="grid size-9 shrink-0 place-items-center rounded-md border border-border/50 bg-muted/60 text-muted-foreground">
-                        <CarIcon className="size-4" />
-                      </span>
-                    )}
+                    <CarThumb car={car} className="size-12 shrink-0 rounded-lg" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-semibold text-foreground sm:text-sm">
+                      <span className="block truncate text-sm font-semibold group-hover:text-primary">
                         {car.name || `${car.make} ${car.model}`.trim() || "Unnamed car"}
                       </span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {carSubLine(car)}
+                      <span className="mt-0.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span className="min-w-0 truncate">{carSubLine(car) || "—"}</span>
+                        {showCost && car.spent ? (
+                          <span className="shrink-0 font-medium tabular-nums text-foreground">
+                            {inrFull(car.spent)}
+                          </span>
+                        ) : null}
                       </span>
                     </span>
-                    {showCost && car.spent ? (
-                      <span className="shrink-0 text-xs font-semibold tabular-nums text-foreground">
-                        {inrFull(car.spent)}
-                      </span>
-                    ) : null}
-                    <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground/60 group-hover:text-foreground" />
                   </button>
                 </li>
               ))}
@@ -167,7 +162,7 @@ export function SearchSuggestionsTray({
         {/* Dynamic Groups from groupedSuggestions */}
         {groups.map((g) => (
           <section key={g.title}>
-            <h3 className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <h3 className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               {g.title}
             </h3>
             <div className="flex flex-wrap gap-1.5">
@@ -178,7 +173,7 @@ export function SearchSuggestionsTray({
                   onClick={() => {
                     onSelectQuery(it.query);
                   }}
-                  className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/80 bg-card px-2.5 py-1 text-xs text-foreground transition-colors hover:border-primary/50 hover:bg-primary/10 active:scale-[0.97]"
+                  className="glass-btn inline-flex h-8 max-w-full items-center gap-1.5 rounded-full px-3 text-xs font-medium text-foreground transition-colors hover:!bg-primary/15 active:scale-95"
                 >
                   <span className="truncate">{it.value}</span>
                   <span className="text-xs tabular-nums text-muted-foreground">{it.count}</span>
@@ -195,7 +190,7 @@ export function SearchSuggestionsTray({
 
             {marks.length > 0 && (
               <section>
-                <div className="mb-1.5 flex items-center gap-1 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="mb-1.5 flex items-center gap-1 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   <Sparkles className="size-3 text-primary" />
                   <span>Quick Filters</span>
                 </div>
@@ -205,7 +200,7 @@ export function SearchSuggestionsTray({
                       key={m.query}
                       type="button"
                       onClick={() => onSelectQuery(m.query)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card px-2.5 py-1 text-xs text-foreground transition-colors hover:border-primary/50 hover:bg-primary/10 active:scale-95"
+                      className="glass-btn inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-foreground transition-colors hover:!bg-primary/15 active:scale-95"
                     >
                       <span>{m.label}</span>
                       <span className="tabular-nums text-muted-foreground">{m.n}</span>
@@ -217,7 +212,7 @@ export function SearchSuggestionsTray({
 
             {top.length > 0 && (
               <section>
-                <h3 className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <h3 className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   Your Top Makes & Brands
                 </h3>
                 <div className="flex flex-wrap gap-1.5">
@@ -226,7 +221,7 @@ export function SearchSuggestionsTray({
                       key={t.label}
                       type="button"
                       onClick={() => onSelectQuery(t.label)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card px-2.5 py-1 text-xs text-foreground transition-colors hover:border-primary/50 hover:bg-primary/10 active:scale-95"
+                      className="glass-btn inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-foreground transition-colors hover:!bg-primary/15 active:scale-95"
                     >
                       <span>{t.label}</span>
                       <span className="tabular-nums text-muted-foreground">{t.n}</span>
@@ -246,8 +241,8 @@ export function SearchSuggestionsTray({
         )}
 
         {/* Search Syntax & Tips */}
-        <div className="border-t border-border/60 px-1 pt-2.5">
-          <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">
+        <div className="border-t border-white/10 px-1 pt-3">
+          <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             Search Syntax Tips
           </div>
           <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">

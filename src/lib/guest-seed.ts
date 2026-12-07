@@ -480,7 +480,9 @@ const GUEST_COUNT = 25;
  * so two visits don't look identical.
  */
 export function makeGuestCars(rand: () => number = Math.random): Diecast[] {
-  const templates = shuffle(POOL, rand).slice(0, GUEST_COUNT);
+  const shuffled = shuffle(POOL, rand);
+  const templates = shuffled.slice(0, GUEST_COUNT);
+  const spare = shuffled.slice(GUEST_COUNT);
 
   // Statuses first so all ten are guaranteed, then random for the remainder.
   const statuses = [
@@ -584,9 +586,45 @@ export function makeGuestCars(rand: () => number = Math.random): Diecast[] {
     } satisfies Diecast;
   });
 
+  // Real orders often hold more than one car, so most open orders get one or two
+  // more from the unused templates: same seller, parcel, dates and state.
+  const extras: Diecast[] = [];
+  for (const c of cars) {
+    if (!c.shippingId || c.status.toLowerCase() === "in hand" || rand() < 0.35) continue;
+    for (let k = 0, n = rand() < 0.5 ? 1 : 2; k < n && spare.length; k++) {
+      const t = spare.shift() as (typeof POOL)[number];
+      const spent = Math.round((t.mrp * (0.8 + rand() * 1.1)) / 5) * 5;
+      const paid = c.paid < c.spent ? Math.round(spent * 0.5) : spent;
+      extras.push({
+        ...c,
+        id: `guest-${String(cars.length + extras.length + 1).padStart(3, "0")}`,
+        sno: cars.length + extras.length + 1,
+        name: [t.year, t.make, t.model, t.variant].filter(Boolean).join(" "),
+        make: t.make,
+        model: t.model,
+        variant: t.variant ?? "",
+        year: t.year,
+        series: t.series,
+        subSeries: t.subSeries ?? "",
+        colour: t.colour,
+        type: t.type,
+        brand: t.brand,
+        assortment: t.mrp >= 500 ? "Premium" : "Mainline",
+        size: t.size,
+        mrp: t.mrp,
+        spent,
+        paid,
+        balance: Math.max(0, spent - paid),
+        chase: rand() < 0.15,
+        favourite: rand() < 0.25,
+      });
+    }
+  }
+  const all = [...cars, ...extras];
+
   // The demo shows the same order IDs the real formula would produce, which is
   // the point of a demo — a counter here would drift from what the app does the
   // moment anyone edited a date.
-  const orderIds = orderIdTable(cars);
-  return cars.map((c) => ({ ...c, orderId: orderIds.get(c.id) ?? "" }));
+  const orderIds = orderIdTable(all);
+  return all.map((c) => ({ ...c, orderId: orderIds.get(c.id) ?? "" }));
 }

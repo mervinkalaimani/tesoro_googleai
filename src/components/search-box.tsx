@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { Search, X, Camera, Filter } from "lucide-react";
+import { X, Camera, SlidersHorizontal } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -12,56 +12,6 @@ import { useCarDrawer } from "@/components/car-details-drawer";
 import { ImageSearchDialog } from "@/components/image-search-dialog";
 import { useRecentSearches } from "@/lib/recent-searches";
 import { SearchSuggestionsTray } from "@/components/search-suggestions-tray";
-
-/**
- * Cycled through the empty search box one at a time. Every entry is a query the
- * parser actually accepts, so anything shown here can be typed verbatim.
- */
-const PLACEHOLDER_EXAMPLES = [
-  "mustang",
-  "make = toyota",
-  "model = supra",
-  "brand = hot wheels",
-  "fav",
-  "chase",
-  "sth",
-  "car # = 1133",
-  "colour = red + yellow",
-  "seller = first cry",
-  "cost > 500",
-  "year < 2000",
-];
-
-const HOLD_MS = 2200;
-const FADE_MS = 350;
-
-/** Rotates the example, fading out before the swap and back in after it. */
-function useRotatingExample(enabled: boolean) {
-  const [index, setIndex] = useState(0);
-  const [visible, setVisible] = useState(true);
-
-  useEffect(() => {
-    if (!enabled) return;
-    // Someone who asked the OS for less motion gets a single steady example.
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-
-    let swap = 0;
-    const cycle = window.setInterval(() => {
-      setVisible(false);
-      swap = window.setTimeout(() => {
-        setIndex((n) => (n + 1) % PLACEHOLDER_EXAMPLES.length);
-        setVisible(true);
-      }, FADE_MS);
-    }, HOLD_MS + FADE_MS);
-
-    return () => {
-      window.clearInterval(cycle);
-      window.clearTimeout(swap);
-    };
-  }, [enabled]);
-
-  return { example: PLACEHOLDER_EXAMPLES[index], visible };
-}
 
 /**
  * The desktop search field. Live: every keystroke filters the page behind it,
@@ -122,7 +72,6 @@ export function SearchBox({
   const [isFocused, setIsFocused] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const { example, visible } = useRotatingExample(!query && !onUsers);
 
   useEffect(() => {
     if (autoFocus) inputRef.current?.focus();
@@ -160,9 +109,29 @@ export function SearchBox({
   const showTray =
     !onUsers && (advancedOpen || (isFocused && (query.trim().length > 0 || recent.length > 0)));
 
+  // The tray runs from the field's left edge to the end of the row the field sits in (the avatar on
+  // the top bar), so it never reaches past the bar's last button.
+  useLayoutEffect(() => {
+    if (!showTray) return;
+    const el = containerRef.current;
+    const row = el?.parentElement;
+    if (!el || !row) return;
+    const size = () =>
+      el.style.setProperty(
+        "--tray-w",
+        `${row.getBoundingClientRect().right - el.getBoundingClientRect().left}px`,
+      );
+    size();
+    // The row, not the window: the bar re-lays itself out after a resize (Add car turning into an
+    // icon), and only then is the row's end where it will stay.
+    const ro = new ResizeObserver(size);
+    ro.observe(row);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [showTray]);
+
   return (
-    <div ref={containerRef} className={cn("relative max-w-2xl flex-1 md:ml-2", className)}>
-      <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-foreground/70" />
+    <div ref={containerRef} className={cn("relative max-w-2xl flex-1", className)}>
       <Input
         ref={inputRef}
         value={query}
@@ -189,22 +158,14 @@ export function SearchBox({
         // would sit on top of it.
         placeholder=""
         aria-label={onUsers ? "Search users" : "Search cars"}
-        className={cn("search-glass h-11 rounded-full", query ? "pl-10 pr-24" : "pl-10 pr-18")}
+        className={cn("search-glass h-11 rounded-full pl-4", query ? "pr-24" : "pr-18")}
       />
       {!query && (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-y-0 left-10 flex items-center gap-1.5 overflow-hidden pr-20 text-sm text-foreground/70"
+          className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-sm text-foreground/70"
         >
-          <span className="shrink-0">{onUsers ? "Search users" : "Search"}</span>
-          {!onUsers && (
-            <span
-              className="truncate transition-opacity duration-300 ease-in-out"
-              style={{ opacity: visible ? 1 : 0 }}
-            >
-              {example}
-            </span>
-          )}
+          {onUsers ? "Search users" : "Search"}
         </div>
       )}
 
@@ -228,29 +189,28 @@ export function SearchBox({
               type="button"
               aria-label="Advanced search filters and suggestions"
               title="Advanced search filters and suggestions"
-              aria-pressed={advancedOpen}
+              aria-expanded={showTray}
+              // Opens the panel and keeps it open: it is not a switch. Escape or a click outside the
+              // field closes it.
               onClick={() => {
-                setAdvancedOpen((v) => {
-                  const next = !v;
-                  if (next) inputRef.current?.focus();
-                  return next;
-                });
+                setAdvancedOpen(true);
+                inputRef.current?.focus();
               }}
               className={cn(
-                "grid size-7 cursor-pointer place-items-center rounded-md transition-colors active:scale-95",
-                advancedOpen
+                "grid size-8 cursor-pointer place-items-center rounded-full transition-colors active:scale-95",
+                showTray
                   ? "bg-primary/15 text-primary"
                   : "text-foreground/70 hover:bg-muted hover:text-foreground",
               )}
             >
-              <Filter className="size-4" />
+              <SlidersHorizontal className="size-4" />
             </button>
             <button
               type="button"
               aria-label="Search by image"
               title="Scan to search with VIIV Scan, or read a barcode"
               onClick={() => setScanOpen(true)}
-              className="grid size-7 cursor-pointer place-items-center rounded-md text-foreground/70 transition-colors hover:bg-muted hover:text-foreground active:scale-95"
+              className="grid size-8 cursor-pointer place-items-center rounded-full text-foreground/70 transition-colors hover:bg-muted hover:text-foreground active:scale-95"
             >
               <Camera className="size-4" />
             </button>
