@@ -49,7 +49,7 @@ import { BULK_DRAFT_KEY, clearDraft, readDraft, writeDraft } from "@/lib/form-dr
 import { bulkDraftHasContent } from "@/lib/draft-content";
 import { downloadCsv, generateDiecastCsvTemplate } from "@/lib/csv";
 import { buildCarName } from "@/lib/car-name";
-import { deriveMonth } from "@/lib/date-utils";
+import { deriveMonth, toDateInputValue } from "@/lib/date-utils";
 import { inrFull } from "@/lib/format";
 import { useCatalog } from "@/lib/catalog-store";
 import { findDuplicates } from "@/lib/duplicate";
@@ -187,6 +187,11 @@ type Row = Values & {
   isoId?: string;
   /** Set when a scan found this car inside a multipack: the pack's label ("A"). */
   pack?: string;
+  /**
+   * Set when the row came from a CSV or JSON file: everything the file said that the table has
+   * no column for (display name, rarity, notes, picture, tracking), carried through to the save.
+   */
+  base?: Partial<Diecast>;
 };
 
 function blankRow(): Row {
@@ -421,6 +426,35 @@ function rowFromScan(
   };
 }
 
+/** A row read from a file. The IDs are the app's to derive, so the file's are left behind. */
+function rowFromImport(car: Diecast): Row {
+  const { id: _id, sno: _sno, shippingId: _s, orderId: _o, catalogId: _c, ...base } = car;
+  return {
+    ...blankRow(),
+    base,
+    make: car.make || "",
+    model: car.model || "",
+    variant: car.variant || "",
+    year: car.year || "",
+    colour: car.colour || "",
+    type: car.type || "",
+    brand: car.brand || "",
+    series: car.series || "",
+    subSeries: car.subSeries || "",
+    carNumber: car.carNumber || "",
+    assortment: car.assortment || "",
+    size: car.size || "",
+    seller: car.seller || "",
+    status: car.status || "",
+    orderDate: toDateInputValue(car.orderDate),
+    expectedDate: toDateInputValue(car.expectedDate),
+    payment: car.payment || "",
+    advance: car.payment === "Partial" && car.paid ? String(car.paid) : "",
+    cost: car.spent ? String(car.spent) : "",
+    mrp: car.mrp ? String(car.mrp) : "",
+  };
+}
+
 function rowFromCar(car: Diecast): Row {
   return {
     ...blankRow(),
@@ -446,6 +480,7 @@ export function BulkAddCarsDialog({
   onOpenChange,
   seed,
   scanned,
+  imported,
   onSaved,
   onSwitchToUpload,
 }: {
@@ -465,6 +500,11 @@ export function BulkAddCarsDialog({
    * status, order date) is typed once, and what each car cost is typed per row.
    */
   scanned?: Parameters<typeof rowFromScan>[0][];
+  /**
+   * Cars read from a CSV or JSON file, to review before they are added. Every field stays per
+   * row, since a file's rows rarely share one; sharing a column fills it for all of them.
+   */
+  imported?: Diecast[];
   /** Called once the batch is saved, for whoever opened it from a list of pending things. */
   onSaved?: () => void;
   /** Hands off to the CSV importer: a spreadsheet is a batch like any other. */
@@ -515,6 +555,17 @@ export function BulkAddCarsDialog({
       setDraftReady(true);
       return;
     }
+    if (imported?.length) {
+      setSharedKeys(new Set<FieldKey>());
+      setShared(defaultShared());
+      const fromFile = imported.map(rowFromImport);
+      setRows(fromFile);
+      setPackPrices({});
+      setOpenRows(fromFile[0] ? [fromFile[0].key] : []);
+      setRestored(false);
+      setDraftReady(true);
+      return;
+    }
     if (seed?.length) {
       // The catalogue fields vary per car here, so none of them are shared —
       // otherwise five different castings would collapse into one row's worth
@@ -537,7 +588,7 @@ export function BulkAddCarsDialog({
       setRestored(false);
     }
     setDraftReady(true);
-  }, [open, seed, scanned]);
+  }, [open, seed, scanned, imported]);
 
   // Gated on draftReady for the same reason as the single-car form: the restore
   // above only schedules its state, so on that commit this would still see the
@@ -738,7 +789,10 @@ export function BulkAddCarsDialog({
 
   // A row counts once it names a car, from wherever make/model come from.
   const filled = useMemo(
-    () => rows.filter((r) => valueOf(r, "make").trim() || valueOf(r, "model").trim()),
+    () =>
+      rows.filter(
+        (r) => valueOf(r, "make").trim() || valueOf(r, "model").trim() || r.base?.name?.trim(),
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rows, shared, sharedKeys],
   );
@@ -859,6 +913,7 @@ export function BulkAddCarsDialog({
 
         const car: Diecast = {
           ...base,
+          ...r.base,
           // Converting keeps the row's identity so it moves status in place.
           ...(source ? { id: source.id, sno: source.sno } : {}),
           make: valueOf(r, "make").trim(),
@@ -885,10 +940,14 @@ export function BulkAddCarsDialog({
           orderDate,
           expectedDate: valueOf(r, "expectedDate").trim(),
           orderMonth: month || base.orderMonth,
-          date: isInHand(status) ? orderDate : "",
-          month: isInHand(status) ? month || base.month : "",
+          date: isInHand(status) ? r.base?.date || orderDate : "",
+          month: isInHand(status) ? r.base?.month || month || base.month : "",
         };
-        car.name = buildCarName(car);
+        // A file's display name stands unless the row was renamed here.
+        const renamed = (["make", "model", "variant", "year"] as const).some(
+          (k) => (r.base?.[k] ?? "") !== car[k],
+        );
+        car.name = r.base?.name && !renamed ? r.base.name : buildCarName(car) || r.base?.name || "";
         if (source) {
           // updateCar re-derives the shipping ID too, since an ISO row had no
           // seller or dates to build one from.

@@ -30,6 +30,7 @@ import { REQUIRED_KEYS, missingRequired } from "@/lib/car-required";
 import { DATE_FIELDS, columnChoices } from "@/lib/column-options";
 import { assignCarIds, catalogCandidates } from "@/lib/car-id";
 import { CatalogueLinkDialog } from "@/components/catalogue-link-dialog";
+import { BulkAddCarsDialog } from "@/components/bulk-add-cars-dialog";
 import { CatalogCarDetails } from "@/components/car-details-drawer";
 import { catalogCarToDiecast, type CatalogCar } from "@/lib/catalog";
 import { useCatalog } from "@/lib/catalog-store";
@@ -120,6 +121,8 @@ export function UploadCarsDialog({
   const [linking, setLinking] = useState<number | null>(null);
   /** The casting being read, by catalogue ID, when one is open. */
   const [viewing, setViewing] = useState<string | null>(null);
+  /** New cars from a file, open in the bulk uploader for review. */
+  const [review, setReview] = useState<Diecast[] | null>(null);
 
   const cars = useCars();
   const { isAdmin } = useAuth();
@@ -247,6 +250,21 @@ export function UploadCarsDialog({
   /** What an import of these rows would add, and what it would replace. */
   const importEffect = () => importDelta(previewCars, cars);
 
+  /**
+   * Where parsed rows go. A file of new cars is reviewed in the bulk uploader, the same table a
+   * batch typed by hand is; a file that names cars already here is a re-import, and stays in this
+   * preview, which shows what it would overwrite and can undo it.
+   */
+  const land = (parsed: Diecast[]) => {
+    if (parsed.length && importDelta(parsed, cars).overwritten.length === 0) {
+      resetState();
+      setOpen(false);
+      setReview(parsed);
+      return;
+    }
+    setParsedCars(parsed);
+  };
+
   const handleFile = (file: File) => {
     resetState();
     const isJson = file.name.endsWith(".json");
@@ -331,7 +349,7 @@ export function UploadCarsDialog({
             };
           });
 
-          setParsedCars(cars);
+          land(cars);
         } catch (err) {
           setParseErrors([`Failed to parse JSON: ${(err as Error).message}`]);
         }
@@ -341,7 +359,7 @@ export function UploadCarsDialog({
           setParseErrors(res.errors);
         }
         setSamplesIgnored(res.samples);
-        setParsedCars(res.cars);
+        land(res.cars);
       }
     };
 
@@ -897,6 +915,12 @@ export function UploadCarsDialog({
           onEdit={() => setViewing(null)}
         />
       )}
+
+      <BulkAddCarsDialog
+        open={review !== null}
+        onOpenChange={(v) => !v && setReview(null)}
+        imported={review ?? undefined}
+      />
     </Dialog>
   );
 }
