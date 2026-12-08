@@ -137,7 +137,6 @@ type Shipment = {
   groupId: string;
   seller: string;
   status: string;
-  shippingId: string;
   items: Diecast[];
   value: number;
   orderDate: string;
@@ -305,12 +304,12 @@ function ShipmentCard({
               size="sm"
               className="h-7 gap-1.5 px-2"
             />
-            {s.shippingId ? (
+            {s.groupId ? (
               <UpdateStatusButton
                 onClick={onEdit}
                 label="Update order"
                 className="h-7 px-2.5 text-xs"
-                title={`Update the ${s.items.length} car${s.items.length === 1 ? "" : "s"} in ${s.shippingId}`}
+                title={`Update the ${s.items.length} car${s.items.length === 1 ? "" : "s"} in ${s.groupId}`}
               />
             ) : null}
           </div>
@@ -348,12 +347,12 @@ function ShipmentCard({
           size="sm"
           className="!flex h-10 min-w-0 flex-1 cursor-pointer items-center justify-center !rounded-none !border-0 !bg-transparent !bg-none !shadow-none px-3 !text-[13px] !font-semibold !text-foreground hover:!bg-transparent hover:opacity-70 [&_svg]:!hidden"
         />
-        {s.shippingId ? (
+        {s.groupId ? (
           <UpdateStatusButton
             onClick={onEdit}
             label="Update order"
             className="!flex h-10 min-w-0 flex-1 cursor-pointer items-center justify-center !rounded-none !border-0 !bg-transparent !bg-none !shadow-none px-3 !text-[13px] !font-semibold !text-foreground hover:!bg-transparent hover:opacity-70 [&_svg]:!hidden"
-            title={`Update the ${s.items.length} car${s.items.length === 1 ? "" : "s"} in ${s.shippingId}`}
+            title={`Update the ${s.items.length} car${s.items.length === 1 ? "" : "s"} in ${s.groupId}`}
           />
         ) : null}
       </footer>
@@ -472,7 +471,7 @@ function OrdersTable({
     >
       <table className="w-full min-w-[38rem] table-fixed text-xs [&_tr>:first-child]:pl-4 [&_tr>:last-child]:pr-4">
         <colgroup>
-          <col className="w-24" />
+          <col className={compact ? "w-40" : "w-44"} />
           <col className={compact ? "w-32" : "w-40"} />
           <col className={compact ? "w-24" : "w-28"} />
           <col className={compact ? "w-14" : "w-16"} />
@@ -572,7 +571,7 @@ function OrdersTable({
                           size="sm"
                           className="h-7 gap-1.5 px-2"
                         />
-                        {s.shippingId ? (
+                        {s.groupId ? (
                           <UpdateStatusButton
                             onClick={() => onEdit(s)}
                             label="Update order"
@@ -580,7 +579,7 @@ function OrdersTable({
                             className="h-7 px-2.5 text-xs !shadow-[0_1px_0_oklch(1_0_0/0.2)_inset,0_0_0.75em_0_color-mix(in_oklab,var(--primary)_14%,transparent)]"
                             title={`Update the ${s.items.length} car${
                               s.items.length === 1 ? "" : "s"
-                            } in ${s.shippingId}`}
+                            } in ${s.groupId}`}
                           />
                         ) : null}
                       </div>
@@ -696,7 +695,7 @@ function ShipmentPanel({
                 size="sm"
                 className="h-9 gap-1.5 px-3"
               />
-              {s.shippingId ? (
+              {s.groupId ? (
                 <UpdateStatusButton
                   onClick={onEdit}
                   label="Update order"
@@ -776,6 +775,13 @@ function OrdersPage() {
   };
   const [batchOpen, setBatchOpen] = useState(false);
   const [selectedShippingId, setSelectedShippingId] = useState("");
+  // Update order opens the order the card is: its own ID, and only delivered cars when the card shows them.
+  const [batchHidesDelivered, setBatchHidesDelivered] = useState(false);
+  const editOrder = (x: Shipment) => {
+    setSelectedShippingId(x.groupId);
+    setBatchHidesDelivered(!x.items.some((r) => isInHand(r.status)));
+    setBatchOpen(true);
+  };
 
   // Arriving from the dashboard a second time, with the page already mounted.
   useEffect(() => {
@@ -858,17 +864,11 @@ function OrdersPage() {
     for (const [key, items] of map) {
       const first = items[0];
       const delivered = isInHand(first.status);
-      // The shipping ID of the group, and only when the whole group shares one.
-      // Grouped by order, a purchase can arrive in two parcels, and the actions
-      // in the card's footer act on a parcel — so they hide rather than act on
-      // the wrong one. Grouped by parcel this is always the group's own ID.
-      const ships = new Set(items.map((r) => (r.shippingId || "").trim()));
       out.push({
         key,
         groupId: ((groupBy === "order" ? first.orderId : first.shippingId) || "").trim(),
         seller: first.seller || "Unknown seller",
         status: first.status,
-        shippingId: ships.size === 1 ? [...ships][0] : "",
         items,
         value: items.reduce((s, r) => s + (r.spent || 0), 0),
         orderDate: first.orderDate || "",
@@ -951,10 +951,11 @@ function OrdersPage() {
           variant="outline"
           onClick={() => {
             setSelectedShippingId("");
+            setBatchHidesDelivered(false);
             setBatchOpen(true);
           }}
-          title="Update an order by its shipping ID"
-          aria-label="Update an order by its shipping ID"
+          title={`Update an order by its ${groupBy === "order" ? "order ID" : "shipping ID"}`}
+          aria-label={`Update an order by its ${groupBy === "order" ? "order ID" : "shipping ID"}`}
         >
           <Pencil className="size-3.5" />
         </Button>
@@ -986,8 +987,8 @@ function OrdersPage() {
               value={asSheet ? "sheet" : groupBy}
               onChange={changeView}
               options={[
-                { value: "shipping", label: "Parcel" },
-                { value: "order", label: "Order" },
+                { value: "shipping", label: "Shipping ID" },
+                { value: "order", label: "Order ID" },
                 { value: "sheet", label: "Table" },
               ]}
               className="sm:hidden"
@@ -996,15 +997,14 @@ function OrdersPage() {
         }
         right={
           <>
-            {/* Which ID gathers the cards. Short labels: on a phone this shares
-                one line with the tabs and two filters. */}
+            {/* Which ID gathers the cards. */}
             <div className="hidden sm:contents">
               <SegmentControl
                 value={asSheet ? "sheet" : groupBy}
                 onChange={changeView}
                 options={[
-                  { value: "shipping", label: "Parcel" },
-                  { value: "order", label: "Order" },
+                  { value: "shipping", label: "Shipping ID" },
+                  { value: "order", label: "Order ID" },
                   { value: "sheet", label: "Table" },
                 ]}
                 className="w-auto shrink-0 max-sm:text-xs max-sm:[&>button]:px-2"
@@ -1075,10 +1075,7 @@ function OrdersPage() {
                 panelKey={panelKey}
                 onSelect={(key) => setPanelKey((k) => (k === key ? null : key))}
                 onOpenCar={(car) => drawer.open(car)}
-                onEdit={(x) => {
-                  setSelectedShippingId(x.shippingId);
-                  setBatchOpen(true);
-                }}
+                onEdit={editOrder}
               />
             ) : null}
             {!wide &&
@@ -1105,10 +1102,7 @@ function OrdersPage() {
                       selected={panelKey === s.key}
                       onSelect={() => setPanelKey((k) => (k === s.key ? null : s.key))}
                       onOpenCar={(car) => drawer.open(car)}
-                      onEdit={() => {
-                        setSelectedShippingId(s.shippingId);
-                        setBatchOpen(true);
-                      }}
+                      onEdit={() => editOrder(s)}
                     />
                   ))}
                 </section>
@@ -1125,11 +1119,7 @@ function OrdersPage() {
             s={lastPanelOrder.current}
             open={Boolean(panelOrder)}
             onClose={() => setPanelKey(null)}
-            onEdit={() => {
-              if (!lastPanelOrder.current) return;
-              setSelectedShippingId(lastPanelOrder.current.shippingId);
-              setBatchOpen(true);
-            }}
+            onEdit={() => lastPanelOrder.current && editOrder(lastPanelOrder.current)}
             onOpenCar={(car) => drawer.open(car)}
           />
         </div>
@@ -1139,6 +1129,8 @@ function OrdersPage() {
         open={batchOpen}
         onOpenChange={setBatchOpen}
         initialShippingId={selectedShippingId}
+        idField={groupBy === "order" ? "orderId" : "shippingId"}
+        excludeAvailable={batchHidesDelivered}
       />
     </div>
   );
