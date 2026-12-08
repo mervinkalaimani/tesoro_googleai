@@ -61,6 +61,13 @@ const range = (list: Diecast[]) => {
     : `${dayMonth(first)} – ${dayMonth(last)}`;
 };
 
+/** What an order is called: its shipping ID; the order ID only while it has none. */
+type IdField = "shippingId" | "orderId";
+const idOf = (c: Diecast): [string, IdField] => {
+  const ship = (c.shippingId || "").trim();
+  return ship ? [ship, "shippingId"] : [(c.orderId || "").trim(), "orderId"];
+};
+
 const cost = (c: Diecast) => c.spent || 0;
 const paid = (c: Diecast) => Math.min(c.paid || 0, cost(c) || c.paid || 0);
 const balance = (c: Diecast) => Math.max(c.balance ?? cost(c) - (c.paid || 0), 0);
@@ -76,7 +83,7 @@ const CAR_SORT: Record<string, (c: Diecast) => Val> = {
   car: (c) => c.name || "",
   status: stIndex,
   seller: (c) => c.seller || "\uffff",
-  order: (c) => c.shippingId || "\uffff",
+  order: (c) => idOf(c)[0] || "\uffff",
   cost,
   paid,
   balance,
@@ -198,7 +205,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
   }, [cars, showPrev]);
 
   const keyOf = (c: Diecast) =>
-    view === "order" ? c.shippingId || "No order ID" : c.seller || "No seller";
+    view === "order" ? idOf(c)[0] || "No shipping ID" : c.seller || "No seller";
   const groups = useMemo(() => {
     const map = new Map<string, Diecast[]>();
     for (const c of m.list) map.set(keyOf(c), [...(map.get(keyOf(c)) ?? []), c]);
@@ -255,13 +262,13 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
           ["car", "Name"],
           ["status", "Status"],
           ["seller", "Seller"],
-          ["order", "Order ID"],
+          ["order", "Shipping ID"],
           ["cost", "Cost"],
           ["paid", "Paid"],
           ["balance", "Balance"],
         ]
       : [
-          ["name", view === "order" ? "Order ID" : "Seller"],
+          ["name", view === "order" ? "Shipping ID" : "Seller"],
           ["cars", "Cars"],
           ["status", "Status"],
           ["cost", "Cost"],
@@ -296,11 +303,12 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
   const ordersOf = (list: Diecast[]) => {
     const by = new Map<string, Diecast[]>();
     for (const c of list) {
-      const k = (c.orderId || "").trim();
+      const k = idOf(c)[0];
       by.set(k, [...(by.get(k) ?? []), c]);
     }
     return [...by.entries()].map(([id, cars]) => ({
       id,
+      field: idOf(cars[0])[1],
       cars,
       statuses: [...new Set(cars.map((c) => normaliseStatus(c.status)))],
     }));
@@ -333,13 +341,15 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
       {label}
     </button>
   );
-  const updateOrder = (id: string) =>
-    id && id !== "—" ? act("Update order", () => openBatch(id, "orderId")) : null;
+  const updateOrder = (id: string, field: IdField) =>
+    id && id !== "—" && id !== "No shipping ID"
+      ? act("Update order", () => openBatch(id, field))
+      : null;
   const updateStatus = (c: Diecast) => act("Update status", () => openStatus([c]));
   /** A car inside an open order: its own row, with Update status at the end. */
   const carRow = (c: Diecast, i: number, pad: string) => (
     <tr key={c.id ?? i} onClick={() => openCar(c)} className={cn(row, "bg-muted/30")}>
-      <td className={cn(td, "max-w-[16rem]", pad)}>
+      <td className={cn(td, pad)}>
         <div className="flex items-center gap-2.5">
           <div className="size-10 shrink-0 overflow-hidden rounded-md bg-muted">
             {c.imageUrl && (
@@ -441,7 +451,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
             onChange={pick}
             options={[
               { value: "seller", label: "Seller" },
-              { value: "order", label: "Order ID" },
+              { value: "order", label: "Shipping ID" },
               { value: "car", label: "Car" },
             ]}
           />
@@ -455,15 +465,15 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
           {/* Fixed widths, so every column stays where it is whether a row has a figure, a zero or
               nothing, and whichever rows are open. */}
           <colgroup>
-            {/* A car's name takes what is left; a seller or order ID needs far less, so there the
-                status pills get the room instead. */}
-            <col className={view === "car" ? undefined : "w-56"} />
+            {/* The first column takes what is left: a car's name, or a seller with its orders and their
+                cars opened under it. The status pills get a fixed width, enough for two. */}
+            <col />
             {view === "order" && <col className="w-36" />}
             {view === "car" && <col className="w-28" />}
             {view === "car" && <col className="w-36" />}
             {view === "car" && <col className="w-36" />}
             {view !== "car" && <col className="w-16" />}
-            {view !== "car" && <col />}
+            {view !== "car" && <col className="w-48" />}
             <col className="w-28" />
             <col className="w-28" />
             <col className="w-28" />
@@ -477,7 +487,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                   {sortTh("car", "Car")}
                   {sortTh("status", "Status")}
                   {sortTh("seller", "Seller")}
-                  {sortTh("order", "Order ID")}
+                  {sortTh("order", "Shipping ID")}
                   {sortTh("cost", "Cost", num)}
                   {sortTh("paid", "Paid", num)}
                   {sortTh("balance", "Balance", num)}
@@ -495,7 +505,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                     </td>
                     <td className={td}>{pills([normaliseStatus(c.status)])}</td>
                     <td className={cn(td, "text-muted-foreground")}>{c.seller || "—"}</td>
-                    <td className={cn(td, "text-muted-foreground")}>{c.shippingId || "—"}</td>
+                    <td className={cn(td, "text-muted-foreground")}>{idOf(c)[0] || "—"}</td>
                     <td className={cn(td, num)}>{inrFull(cost(c))}</td>
                     <td className={cn(td, num)}>{inrFull(paid(c))}</td>
                     <td className={cn(td, num)}>{inrFull(balance(c))}</td>
@@ -523,7 +533,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
             <>
               <thead>
                 <tr className="border-b border-border text-left">
-                  {sortTh("name", view === "order" ? "Order ID" : "Seller")}
+                  {sortTh("name", view === "order" ? "Shipping ID" : "Seller")}
                   {view === "order" && sortTh("seller", "Seller")}
                   {sortTh("cars", "Cars", num)}
                   {sortTh("status", "Order status")}
@@ -575,7 +585,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                         <td className={cn(td, num, "whitespace-nowrap")}>{range(g.list)}</td>
                         {/* A seller has no button of its own: its orders do. */}
                         <td className={cn(td, "text-right")}>
-                          {view === "order" ? updateOrder(g.key) : null}
+                          {view === "order" ? updateOrder(g.key, idOf(g.list[0])[1]) : null}
                         </td>
                       </tr>
                       {isOpen && view === "order" && g.list.map((c, i) => carRow(c, i, "!pl-10"))}
@@ -596,7 +606,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                                     aria-expanded={orderOpen}
                                     className={cn(link, "inline-flex items-center gap-1")}
                                   >
-                                    <span className="truncate">{o.id || "No order ID"}</span>
+                                    <span className="truncate">{o.id || "No shipping ID"}</span>
                                     <ChevronRight
                                       className={cn(
                                         "size-3.5 shrink-0 text-muted-foreground transition-transform",
@@ -613,7 +623,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                                 <td className={cn(td, num, "whitespace-nowrap")}>
                                   {range(o.cars)}
                                 </td>
-                                <td className={cn(td, "text-right")}>{updateOrder(o.id)}</td>
+                                <td className={cn(td, "text-right")}>{updateOrder(o.id, o.field)}</td>
                               </tr>
                               {orderOpen && o.cars.map((c, i) => carRow(c, i, "!pl-16"))}
                             </Fragment>
@@ -717,7 +727,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                     <Owed cost={sum(g.list, cost)} bal={sum(g.list, balance)} />
                   </button>
                   {view === "order" && (
-                    <div className="px-4 pb-2.5 text-right">{updateOrder(g.key)}</div>
+                    <div className="px-4 pb-2.5 text-right">{updateOrder(g.key, idOf(g.list[0])[1])}</div>
                   )}
                   {isOpen && view === "order" && (
                     <div className="divide-y divide-border/50 bg-muted/30">
@@ -739,7 +749,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1 font-medium">
-                                  <span className="truncate">{o.id || "No order ID"}</span>
+                                  <span className="truncate">{o.id || "No shipping ID"}</span>
                                   <ChevronRight
                                     className={cn(
                                       "size-4 shrink-0 text-muted-foreground transition-transform",
@@ -754,7 +764,7 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
                               </div>
                               <Owed cost={sum(o.cars, cost)} bal={sum(o.cars, balance)} />
                             </button>
-                            <div className="px-4 pb-2.5 text-right">{updateOrder(o.id)}</div>
+                            <div className="px-4 pb-2.5 text-right">{updateOrder(o.id, o.field)}</div>
                             {orderOpen && (
                               <div className="divide-y divide-border/50 bg-muted/40">
                                 {o.cars.map(phoneCar)}
