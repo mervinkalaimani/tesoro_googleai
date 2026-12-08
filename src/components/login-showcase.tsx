@@ -110,7 +110,7 @@ export function LoginShowcase({ className }: { className?: string }) {
     <aside aria-hidden className={cn("relative", className)}>
       {/* No hard right edge: the wall runs a little past the panel, blurring and fading
           out as it goes, so it bleeds part way into the form's side. */}
-      <div className="pointer-events-none absolute inset-y-0 -right-[10%] left-0 overflow-hidden rounded-l-[2rem] bg-[linear-gradient(160deg,#17110d,#0b0908_70%)] [mask-image:linear-gradient(to_right,#000_60%,transparent_95%)]">
+      <div className="pointer-events-none absolute inset-y-0 -right-[35%] left-0 overflow-hidden rounded-l-[2rem] bg-[linear-gradient(160deg,#17110d,#0b0908_70%)] [mask-image:linear-gradient(to_right,#000_45%,rgba(0,0,0,.6)_65%,rgba(0,0,0,.25)_82%,transparent)]">
         <div className="absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent,#000_22%,#000_62%,transparent_88%)]">
           <CarBelts rows={7} card="w-36" top="top-[42%]" />
         </div>
@@ -118,7 +118,7 @@ export function LoginShowcase({ className }: { className?: string }) {
       {/* Its own layer, outside the faded one: a backdrop blur inside a masked box blurs the
           whole box in Chromium, whatever its own mask says. It reaches well past the wall,
           so its own edge lands on bare background and leaves no line. */}
-      <div className="pointer-events-none absolute inset-y-0 -right-[25%] left-0 backdrop-blur-xl [mask-image:linear-gradient(to_right,transparent_45%,#000_65%)]" />
+      <div className="pointer-events-none absolute inset-y-0 -right-[55%] left-0 backdrop-blur-xl [mask-image:linear-gradient(to_right,transparent_40%,#000_62%)]" />
     </aside>
   );
 }
