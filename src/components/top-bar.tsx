@@ -32,7 +32,7 @@ import type { Diecast } from "@/lib/types";
 import { HomeScreenMark } from "@/components/brand-mark";
 import { SearchBox } from "@/components/search-box";
 import { NotificationCenter } from "@/components/notification-center";
-import { WhatsNewStar } from "@/components/whats-new";
+import { WhatsNewModal } from "@/components/whats-new";
 import { AccountButton } from "@/components/account-button";
 import { NAV_GLASS } from "@/components/nav-glass";
 import { CarFormDialog } from "@/components/car-form-dialog";
@@ -182,7 +182,7 @@ function TabMenu({
       {pos &&
         createPortal(
           <div
-            className="fixed top-14 z-50 pt-1.5 animate-in fade-in slide-in-from-top-1 duration-150"
+            className="fixed top-14 z-50 pt-1.5 md:top-16 animate-in fade-in slide-in-from-top-1 duration-150"
             style={{ left: pos.left }}
             onMouseEnter={show}
             onMouseLeave={hide}
@@ -276,13 +276,26 @@ function DesktopNav({ compact, onCompact }: { compact: boolean; onCompact: (v: b
     const id = requestAnimationFrame(() => setArmed(true));
     return () => cancelAnimationFrame(id);
   }, []);
+  // At rest the selection is a flat, dark pill. While it slides to another tab it lifts into the
+  // raised glass lens, then settles flat again once it arrives, the way the iOS tab bar does.
+  const [moving, setMoving] = useState(false);
+  const firstActive = useRef(true);
+  useEffect(() => {
+    if (firstActive.current) {
+      firstActive.current = false;
+      return;
+    }
+    setMoving(true);
+    const id = window.setTimeout(() => setMoving(false), 420);
+    return () => window.clearTimeout(id);
+  }, [active]);
 
   return (
     <nav
       ref={navRef}
       aria-label="Main"
       // The same glass capsule the phone's bottom bar is cut from.
-      className={`${NAV_GLASS} hidden h-11 items-stretch gap-0.5 rounded-full p-1 before:inset-x-5 md:flex`}
+      className={`${NAV_GLASS} hidden h-11 items-stretch gap-0.5 rounded-full p-0.5 before:inset-x-5 md:flex dark:!from-white/[0.16] dark:!to-white/[0.09]`}
     >
       {tabs.map(({ tab, items, on }) =>
         items.length > 1 ? (
@@ -318,22 +331,35 @@ function DesktopNav({ compact, onCompact }: { compact: boolean; onCompact: (v: b
           </div>
         ),
       )}
-      {/* Raised glass with the theme colour pooling up from its bottom edge, as on the phone. */}
+      {/* Flat at rest; raised glass with the theme colour pooling up from its bottom edge while it moves. */}
       <span
         aria-hidden
         className={cn(
-          "seg-glass-pill pointer-events-none absolute inset-y-1 rounded-full",
+          "pointer-events-none absolute inset-y-0.5 rounded-full",
           armed &&
-            "transition-[left,width,opacity] duration-300 ease-out motion-reduce:transition-none",
+            "transition-[left,width,opacity,transform] duration-300 ease-out motion-reduce:transition-none",
           line ? "opacity-100" : "opacity-0",
+          moving && "scale-[1.06]",
         )}
-        style={{
-          left: line?.left ?? 0,
-          width: line?.width ?? 0,
-          backgroundImage:
-            "radial-gradient(ellipse 65% 75% at 50% 112%, color-mix(in oklab, var(--primary) 45%, transparent), color-mix(in oklab, var(--primary) 14%, transparent) 55%, transparent 85%)",
-        }}
-      />
+        style={{ left: line?.left ?? 0, width: line?.width ?? 0 }}
+      >
+        <span
+          className={cn(
+            "absolute inset-0 rounded-full bg-black/[0.07] transition-opacity duration-200 dark:bg-black/40",
+            moving && "opacity-0",
+          )}
+        />
+        <span
+          className={cn(
+            "seg-glass-pill absolute inset-0 rounded-full transition-opacity duration-200",
+            moving ? "opacity-100" : "opacity-0",
+          )}
+          style={{
+            backgroundImage:
+              "radial-gradient(ellipse 65% 75% at 50% 112%, color-mix(in oklab, var(--primary) 45%, transparent), color-mix(in oklab, var(--primary) 14%, transparent) 55%, transparent 85%)",
+          }}
+        />
+      </span>
     </nav>
   );
 }
@@ -420,7 +446,7 @@ export function TopBar() {
   }, [undoAt]);
 
   return (
-    <header className="app-top-bar app-top-bar-float sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border/30 bg-background/30 px-3 backdrop-blur-xl md:px-5">
+    <header className="app-top-bar app-top-bar-float sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border/30 bg-background/30 px-3 backdrop-blur-xl md:h-16 md:px-5 md:pt-2">
       <span aria-hidden className="top-bar-fade" />
       {/* Desktop only. The bottom bar carries every destination the sidebar
           holds, so on a phone this opened a second copy of the navigation that
@@ -432,9 +458,6 @@ export function TopBar() {
       {/* An invisible divider: room between the wordmark and the tabs, and the tabs and the search. */}
       <span aria-hidden className="mx-2 hidden h-6 w-px md:block" />
       <DesktopNav compact={compact} onCompact={setCompact} />
-      <span aria-hidden className="mx-2 hidden h-6 w-px md:block" />
-      {/* The search bar follows the tabs. A phone searches from the bottom bar. */}
-      <SearchBox className="hidden max-w-md md:block" />
       {/* A phone's wordmark. On a desktop it sits in front of the menu button. */}
       <Link to="/" aria-label="VIIV home" className="shrink-0 md:hidden">
         <HomeScreenMark className="w-[80px]" />
@@ -455,7 +478,8 @@ export function TopBar() {
           </Button>
         )}
 
-        {/* Before the search: what you came to do. */}
+        {/* Search sits with the actions, just before Add car. A phone searches from the bottom bar. */}
+        <SearchBox className="hidden w-[16.8rem] flex-none md:block" />
         <Button
           onClick={openAdd}
           aria-label="Add car"
@@ -482,7 +506,7 @@ export function TopBar() {
             />
           )}
         </Button>
-        <WhatsNewStar />
+        <WhatsNewModal />
         <NotificationCenter />
         {/* Reading right to left from the corner: who you are, then the thing
             you came to do. +, catalog, and avatar buttons share identical size with an additional 2pt spacing on desktop */}

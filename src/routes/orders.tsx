@@ -22,7 +22,7 @@ import type { Diecast } from "@/lib/types";
 import { useApp } from "@/lib/store";
 import { filterRows } from "@/lib/search";
 import { SegmentControl } from "@/components/segment-control";
-import { formatDayMonthYear, inr, inrFull, parseDMY, inrPrice } from "@/lib/format";
+import { formatDayMonthYear, inr, inrFull, parseDMY } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { ShippingBatchDialog } from "@/components/shipping-batch-dialog";
 
@@ -409,23 +409,17 @@ function ContentsItem({ car, onOpen }: { car: Diecast; onOpen: () => void }) {
           onOpen();
         }
       }}
-      // The line under a car starts where its text starts (1rem + the 3rem photo + 0.75rem) and runs to the frame, like iOS;
-      // the hover fills the row edge to edge, square.
-      className="group relative flex cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors hover:bg-primary/[0.05] after:absolute after:bottom-0 after:left-[4.75rem] after:right-0 after:h-px after:bg-border/60 last:after:hidden"
+      className="group relative flex cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors after:pointer-events-none after:absolute after:bottom-0 after:left-[4.75rem] after:right-0 after:h-px after:bg-border/60 last:after:hidden hover:bg-primary/[0.06]"
     >
       <CarThumb car={car} className="size-12 shrink-0 rounded-lg" />
       <div className="min-w-0 flex-1">
-        <span className="block max-w-full truncate text-left text-sm font-semibold group-hover:text-primary">
-          {title}
-        </span>
-        <div className="mt-0.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span className="min-w-0 truncate">{kind || "—"}</span>
-          <span className="shrink-0 tabular-nums">
-            <span className="font-medium text-foreground">{inr(car.spent || 0)}</span>
-            {" / "}
-            {car.mrp ? inrPrice(car.mrp) : "—"}
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="min-w-0 truncate text-left text-sm font-semibold group-hover:text-primary">
+            {title}
           </span>
+          <span className="shrink-0 text-sm font-semibold tabular-nums">{inr(car.spent || 0)}</span>
         </div>
+        <span className="mt-0.5 block truncate text-xs text-muted-foreground">{kind || "—"}</span>
       </div>
     </div>
   );
@@ -461,14 +455,15 @@ function OrdersTable({
   // heading, whatever the browser does while scrolling. The heading is glass until rows are under it.
   const [scrolled, setScrolled] = useState(false);
   const showAdvance = withAdvance && !compact;
-  const showActions = !compact;
+  // Share and Update order live in the side panel wherever there is one, so they never crowd the sums.
+  const showActions = !docked;
   const columns = 7 + (withAdvance ? 1 : 0) + (showAdvance ? 1 : 0) + (showActions ? 1 : 0);
   const th = `sticky top-0 z-10 px-3 py-2.5 text-left font-medium ${scrolled ? "bg-background" : ""}`;
   const num = "text-right tabular-nums";
   const td = "px-3 py-3";
   return (
     <div
-      className="card-elevated sticky top-[117px] max-h-[calc(100dvh-8.5rem)] overflow-y-auto overflow-x-hidden"
+      className="card-elevated sticky top-[125px] max-h-[calc(100dvh-9rem)] overflow-y-auto overflow-x-hidden"
       onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}
     >
       <table className="w-full min-w-[38rem] table-fixed text-xs [&_tr>:first-child]:pl-4 [&_tr>:last-child]:pr-4">
@@ -641,7 +636,7 @@ function ShipmentPanel({
   return (
     <aside
       aria-hidden={!open}
-      className="sticky top-[6.5rem] hidden shrink-0 self-start overflow-hidden transition-[width,padding,margin,opacity] duration-300 ease-out lg:block"
+      className="sticky top-[7rem] hidden shrink-0 self-start overflow-hidden transition-[width,padding,margin,opacity] duration-300 ease-out lg:block"
       // Rides 1rem under the sticky toolbar (56px bar + 49px toolbar), never touching it.
       // The clip that lets it slide from nothing would also cut the panel's shadow into a box, so the
       // column carries room for the shadow all round and takes it back in its margin: the layout is

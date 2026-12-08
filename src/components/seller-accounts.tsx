@@ -453,15 +453,17 @@ export function SellerAccounts({ cars }: { cars: Diecast[] }) {
       <div ref={card} className="card-elevated hidden max-h-[20rem] overflow-auto md:block">
         <table className="w-full min-w-[60rem] table-fixed text-xs [&_tr>:first-child]:pl-4 [&_tr>:last-child]:pr-4">
           {/* Fixed widths, so every column stays where it is whether a row has a figure, a zero or
-              nothing, and whichever rows are open. The first column takes what is left. */}
+              nothing, and whichever rows are open. */}
           <colgroup>
-            <col />
+            {/* A car's name takes what is left; a seller or order ID needs far less, so there the
+                status pills get the room instead. */}
+            <col className={view === "car" ? undefined : "w-56"} />
             {view === "order" && <col className="w-36" />}
             {view === "car" && <col className="w-28" />}
             {view === "car" && <col className="w-36" />}
             {view === "car" && <col className="w-36" />}
             {view !== "car" && <col className="w-16" />}
-            {view !== "car" && <col className="w-52" />}
+            {view !== "car" && <col />}
             <col className="w-28" />
             <col className="w-28" />
             <col className="w-28" />

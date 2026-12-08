@@ -160,6 +160,12 @@ const AuthCtx = createContext<Ctx | null>(null);
 function friendlyAuthError(message: string): string {
   const m = message.toLowerCase();
 
+  // The hosting plan's limits (egress, spend caps) are ours to fix, not the
+  // person's, and the raw text reads as if their account were in trouble.
+  if (m.includes("service for this project is restricted") || m.includes("exceed_")) {
+    return "Currently unavailable. Please try again later.";
+  }
+
   if (m.includes("rate limit") || m.includes("too many requests")) {
     return "Supabase's built-in email service has hit its hourly limit. Turn off “Confirm email” in Supabase → Authentication → Sign In / Providers → Email, or wait an hour and try again.";
   }
@@ -595,7 +601,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) {
         return isMissingSchema(error.code, error.message)
           ? { ok: false, error: "User ID sign-in isn't set up yet. Run the auth migration." }
-          : { ok: false, error: error.message };
+          : { ok: false, error: friendlyAuthError(error.message) };
       }
       if (!data) {
         return { ok: false, error: "No account found with that user ID." };

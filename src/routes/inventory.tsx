@@ -333,7 +333,9 @@ function InventoryPage() {
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(
-        window.scrollY > 0 && (bandRef.current?.getBoundingClientRect().top ?? 999) <= 57,
+        window.scrollY > 0 &&
+          (bandRef.current?.getBoundingClientRect().top ?? 999) <=
+            (window.innerWidth >= 768 ? 65 : 57),
       );
     };
     handleScroll();
@@ -733,7 +735,7 @@ function InventoryPage() {
       <div
         ref={bandRef}
         className={cn(
-          "sticky top-14 z-30 -mx-3 space-y-2 border-b px-3 py-2 transition-[background-color,border-color,backdrop-filter] duration-300 md:-mx-6 md:px-6",
+          "sticky top-14 z-30 -mx-3 space-y-2 md:top-16 border-b px-3 py-2 transition-[background-color,border-color,backdrop-filter] duration-300 md:-mx-6 md:px-6",
           // No background while it rests in the page; frosted once it is pinned.
           isScrolled ? "pin-band-on border-border/40" : "border-transparent bg-transparent",
         )}

@@ -559,6 +559,19 @@ html.dark .glass-btn:hover {
   }
 }
 
+/* A car set down on the sign-in page's shelf: dropped in from above, settling with a small bounce. */
+/* The sign-in page's wide-screen car wall: each row is two copies end to end, slid by half. */
+@keyframes belt-left {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes belt-right {
+  from {
+    transform: translateX(-50%);
+  }
+}
+
 /* A pane of glass laid over something busy (the Prized possessions details over the fan of cards):
    it is lit from the top left, picks up the colour of what is behind it and the accent, and is
    frosted enough to keep its words readable. A flat milky white over it is not glass. */

@@ -1,3 +1,4 @@
+import { softFetch } from "@/integrations/supabase/soften";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -38,7 +39,7 @@ export function serverSupabase(): SupabaseClient {
     envValue("SUPABASE_PUBLISHABLE_KEY") ||
     envValue("VITE_SUPABASE_PUBLISHABLE_KEY") ||
     "sb_publishable_t8mahOsDrNTnt-YeFGkgTA_ugnPJrpu";
-  return createClient(projectUrl(), key);
+  return createClient(projectUrl(), key, { global: { fetch: softFetch } });
 }
 
 export type Caller = {
@@ -63,7 +64,7 @@ export function callerSupabase(token: string): SupabaseClient {
     envValue("VITE_SUPABASE_PUBLISHABLE_KEY") ||
     "sb_publishable_t8mahOsDrNTnt-YeFGkgTA_ugnPJrpu";
   return createClient(projectUrl(), key, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
+    global: { fetch: softFetch, headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
