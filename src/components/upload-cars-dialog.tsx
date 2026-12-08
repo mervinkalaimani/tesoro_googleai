@@ -24,7 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { importDelta, parseCsvToDiecast } from "@/lib/csv";
+import { importDelta, importedPayment, parseCsvToDiecast } from "@/lib/csv";
 import { CAR_CSV_COLUMNS } from "@/lib/car-columns";
 import { REQUIRED_KEYS, missingRequired } from "@/lib/car-required";
 import { DATE_FIELDS, columnChoices } from "@/lib/column-options";
@@ -307,6 +307,8 @@ export function UploadCarsDialog({
             if ("Car ID" in item) {
               return tesoroRawToDiecast(item);
             }
+            const spent = Number(item.spent || item.cost || item.price || 0);
+            const status = normaliseStatus(item.status) || "In Hand";
             return {
               id: item.id || `car-json-${Date.now().toString(36)}-${idx}`,
               name:
@@ -326,12 +328,16 @@ export function UploadCarsDialog({
               type: item.type || "",
               assortment: item.assortment || "",
               size: item.size || "1/64",
-              spent: Number(item.spent || item.cost || item.price || 0),
+              spent,
               mrp: Number(item.mrp || 0),
               seller: item.seller || "",
-              status: normaliseStatus(item.status) || "In Hand",
-              payment: item.payment || "Paid",
-              paid: Number(item.paid || item.spent || 0),
+              status,
+              ...importedPayment(
+                String(item.payment ?? ""),
+                item.paid == null ? "" : String(item.paid),
+                spent,
+                status,
+              ),
               date: item.date || "",
               month: item.month || "",
               orderDate: item.orderDate || item.order_date || "",

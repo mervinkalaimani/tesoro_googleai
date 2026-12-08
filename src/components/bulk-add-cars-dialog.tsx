@@ -51,6 +51,7 @@ import { BULK_DRAFT_KEY, clearDraft, readDraft, writeDraft } from "@/lib/form-dr
 import { bulkDraftHasContent } from "@/lib/draft-content";
 import { downloadCsv, generateDiecastCsvTemplate } from "@/lib/csv";
 import { buildCarName } from "@/lib/car-name";
+import { REQUIRED_KEYS, missingRequired } from "@/lib/car-required";
 import { deriveMonth, toDateInputValue } from "@/lib/date-utils";
 import { inrFull } from "@/lib/format";
 import { useCatalog } from "@/lib/catalog-store";
@@ -932,7 +933,94 @@ export function BulkAddCarsDialog({
     reset();
   };
 
+  /** The car a row saves as: what the save writes, and what the required-field check reads. */
+  const carOf = (r: Row): Diecast => {
+    const base = makeBlankCar();
+    // The ISO row this came from, if it is still there to update.
+    const source = r.isoId ? (cars.find((c) => c.id === r.isoId) ?? null) : null;
+    // Inside a pack the box was bought, not the car.
+    const cost = r.pack ? 0 : num(valueOf(r, "cost"));
+    const mrp = r.pack ? 0 : num(valueOf(r, "mrp"));
+    const status = normaliseStatus(valueOf(r, "status")) || "In Hand";
+    const orderDate = valueOf(r, "orderDate") || base.orderDate;
+    const month = deriveMonth(orderDate);
+
+    const car: Diecast = {
+      ...base,
+      ...r.base,
+      // Converting keeps the row's identity so it moves status in place.
+      ...(source ? { id: source.id, sno: source.sno } : {}),
+      make: valueOf(r, "make").trim(),
+      model: valueOf(r, "model").trim(),
+      variant: valueOf(r, "variant").trim(),
+      year: valueOf(r, "year").trim(),
+      colour: valueOf(r, "colour").trim(),
+      type: valueOf(r, "type").trim(),
+      brand: valueOf(r, "brand").trim(),
+      series: valueOf(r, "series").trim(),
+      subSeries: valueOf(r, "subSeries").trim(),
+      carNumber: valueOf(r, "carNumber").trim(),
+      // "5 Pack" names the box, not the car inside it.
+      assortment:
+        r.pack && isPackAssortment(valueOf(r, "assortment")) ? "" : valueOf(r, "assortment").trim(),
+      size: valueOf(r, "size").trim() || base.size,
+      seller: valueOf(r, "seller").trim(),
+      status,
+      spent: cost,
+      mrp,
+      ...paymentOf(valueOf(r, "payment"), valueOf(r, "advance"), cost, status),
+      orderDate,
+      expectedDate: valueOf(r, "expectedDate").trim(),
+      orderMonth: month || base.orderMonth,
+      date: isInHand(status) ? r.base?.date || orderDate : "",
+      month: isInHand(status) ? r.base?.month || month || base.month : "",
+    };
+    // A file's display name stands unless the row was renamed here.
+    const renamed = (["make", "model", "variant", "year"] as const).some(
+      (k) => (r.base?.[k] ?? "") !== car[k],
+    );
+    car.name = r.base?.name && !renamed ? r.base.name : buildCarName(car) || r.base?.name || "";
+    return car;
+  };
+
+  /**
+   * What each named row is still missing, by row key: the same rule the add-a-car form and the
+   * CSV preview enforce. A car inside a pack has neither price nor assortment of its own; the box
+   * carries them.
+   */
+  const missingByRow = useMemo(() => {
+    const out = new Map<string, Set<FieldKey>>();
+    for (const r of filled) {
+      const keys = new Set(
+        missingRequired(carOf(r))
+          .map((m) => (m.key === "spent" ? "cost" : m.key) as FieldKey)
+          .filter((k) => !(r.pack && (k === "assortment" || k === "cost" || k === "mrp"))),
+      );
+      if (keys.size) out.set(r.key, keys);
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- carOf reads rows, shared and cars
+  }, [filled, cars]);
+
+  /** A field some named row is missing: its shared input, when it is shared, is marked. */
+  const missingAnywhere = useMemo(
+    () => new Set([...missingByRow.values()].flatMap((k) => [...k])),
+    [missingByRow],
+  );
+  /** The required-field list names cost "spent", after the car's field. */
+  const isRequired = (key: FieldKey) => REQUIRED_KEYS.has(key === "cost" ? "spent" : key);
+
   const save = async () => {
+    if (missingByRow.size > 0) {
+      const fields = [...new Set([...missingByRow.values()].flatMap((k) => [...k]))]
+        .map((k) => FIELDS.find((f) => f.key === k)?.label ?? k)
+        .join(", ");
+      toast.error(
+        `${missingByRow.size} ${missingByRow.size === 1 ? "car is" : "cars are"} missing a required field`,
+        { description: `Fill in the cells marked in red: ${fields}.` },
+      );
+      return;
+    }
     if (filled.length === 0) {
       toast.error("Nothing to add", { description: "Give at least one row a make or model." });
       return;
@@ -945,53 +1033,9 @@ export function BulkAddCarsDialog({
       const labels: string[] = [];
       let converted = 0;
       for (const r of filled) {
-        const base = makeBlankCar();
         // The ISO row this came from, if it is still there to update.
         const source = r.isoId ? (cars.find((c) => c.id === r.isoId) ?? null) : null;
-        // Inside a pack the box was bought, not the car.
-        const cost = r.pack ? 0 : num(valueOf(r, "cost"));
-        const mrp = r.pack ? 0 : num(valueOf(r, "mrp"));
-        const status = normaliseStatus(valueOf(r, "status")) || "In Hand";
-        const orderDate = valueOf(r, "orderDate") || base.orderDate;
-        const month = deriveMonth(orderDate);
-
-        const car: Diecast = {
-          ...base,
-          ...r.base,
-          // Converting keeps the row's identity so it moves status in place.
-          ...(source ? { id: source.id, sno: source.sno } : {}),
-          make: valueOf(r, "make").trim(),
-          model: valueOf(r, "model").trim(),
-          variant: valueOf(r, "variant").trim(),
-          year: valueOf(r, "year").trim(),
-          colour: valueOf(r, "colour").trim(),
-          type: valueOf(r, "type").trim(),
-          brand: valueOf(r, "brand").trim(),
-          series: valueOf(r, "series").trim(),
-          subSeries: valueOf(r, "subSeries").trim(),
-          carNumber: valueOf(r, "carNumber").trim(),
-          // "5 Pack" names the box, not the car inside it.
-          assortment:
-            r.pack && isPackAssortment(valueOf(r, "assortment"))
-              ? ""
-              : valueOf(r, "assortment").trim(),
-          size: valueOf(r, "size").trim() || base.size,
-          seller: valueOf(r, "seller").trim(),
-          status,
-          spent: cost,
-          mrp,
-          ...paymentOf(valueOf(r, "payment"), valueOf(r, "advance"), cost, status),
-          orderDate,
-          expectedDate: valueOf(r, "expectedDate").trim(),
-          orderMonth: month || base.orderMonth,
-          date: isInHand(status) ? r.base?.date || orderDate : "",
-          month: isInHand(status) ? r.base?.month || month || base.month : "",
-        };
-        // A file's display name stands unless the row was renamed here.
-        const renamed = (["make", "model", "variant", "year"] as const).some(
-          (k) => (r.base?.[k] ?? "") !== car[k],
-        );
-        car.name = r.base?.name && !renamed ? r.base.name : buildCarName(car) || r.base?.name || "";
+        const car = carOf(r);
         if (source) {
           // updateCar re-derives the shipping ID too, since an ISO row had no
           // seller or dates to build one from.
@@ -1246,7 +1290,13 @@ export function BulkAddCarsDialog({
             <div className="grid gap-3 border-t border-border pt-3 sm:grid-cols-2 lg:grid-cols-4">
               {sharedFields.map((f) => (
                 <div key={f.key} className="space-y-1.5">
-                  <Label htmlFor={`bulk-${f.key}`}>{f.label}</Label>
+                  <Label
+                    htmlFor={`bulk-${f.key}`}
+                    className={missingAnywhere.has(f.key) ? "text-destructive" : undefined}
+                  >
+                    {f.label}
+                    {isRequired(f.key) && <span className="text-destructive"> *</span>}
+                  </Label>
                   <FieldInput
                     def={f}
                     value={shared[f.key] ?? ""}
@@ -1429,6 +1479,7 @@ export function BulkAddCarsDialog({
                       className={`${COL_W[f.key] ?? "min-w-[10rem]"} whitespace-nowrap px-2 py-2 text-left font-medium`}
                     >
                       {f.label}
+                      {isRequired(f.key) && <span className="text-destructive"> *</span>}
                     </th>
                   ))}
                   <th className="w-10 px-2 py-2" />
@@ -1480,7 +1531,9 @@ export function BulkAddCarsDialog({
                       ) : (
                         <td
                           key={f.key}
-                          className={`${COL_W[f.key] ?? "min-w-[10rem]"} group/cell relative p-1`}
+                          className={`${COL_W[f.key] ?? "min-w-[10rem]"} group/cell relative p-1 ${
+                            missingByRow.get(r.key)?.has(f.key) ? "bg-destructive/15" : ""
+                          }`}
                         >
                           <FieldInput
                             def={f}
@@ -1578,6 +1631,9 @@ export function BulkAddCarsDialog({
           <p className="text-sm text-muted-foreground">
             {filled.length} car{filled.length === 1 ? "" : "s"}
             {total > 0 ? ` · ${inrFull(total)} total` : ""}
+            {missingByRow.size > 0 && (
+              <span className="text-destructive"> · {missingByRow.size} incomplete</span>
+            )}
           </p>
         </div>
 

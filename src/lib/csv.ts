@@ -61,7 +61,7 @@ export function exportCsv<T>(name: string, rows: T[], columns: CsvColumn<T>[]) {
   downloadCsv(`${name}-${dateStamp()}.csv`, buildCsv(rows, columns));
 }
 
-import { normaliseStatus } from "@/lib/status";
+import { isInHand, normaliseStatus } from "@/lib/status";
 import type { Diecast } from "@/lib/types";
 import { monthEtaToDate } from "@/lib/date-utils";
 import { normaliseRarity } from "@/lib/rarity";
@@ -128,6 +128,36 @@ export function parseCsvRows(text: string): string[][] {
 /**
  * Convert parsed CSV rows or JSON records into Diecast array.
  */
+/**
+ * What has been paid on a car read from a file, and what that makes its payment status.
+ *
+ * The file's own Paid amount wins, then its Payment status. A row that says neither is paid in
+ * full once it is in hand, and owes all of it before then: a file that is silent about money is
+ * no evidence an order was paid for, and calling it paid hid what was still owed.
+ */
+export function importedPayment(
+  payment: string,
+  paid: string,
+  spent: number,
+  status: string,
+): { payment: string; paid: number } {
+  const p = payment.trim();
+  const amount =
+    paid.trim() !== ""
+      ? Math.max(0, Number(paid.replace(/[^0-9.-]+/g, "")) || 0)
+      : /^paid$/i.test(p)
+        ? spent
+        : p
+          ? 0
+          : isInHand(status)
+            ? spent
+            : 0;
+  return {
+    payment: p || (amount >= spent ? "Paid" : amount > 0 ? "Partial" : "Pending"),
+    paid: amount,
+  };
+}
+
 export function parseCsvToDiecast(text: string): {
   cars: Diecast[];
   errors: string[];
@@ -243,7 +273,9 @@ export function parseCsvToDiecast(text: string): {
     };
 
     const spent = parseNum(val(row, spentCol));
-    const paid = parseNum(val(row, paidCol));
+    const status = normaliseStatus(val(row, statusCol)) || "In Hand";
+    const money = importedPayment(val(row, paymentCol), val(row, paidCol), spent, status);
+    const paid = money.paid;
     const rawBalance = parseNum(val(row, balanceCol));
     const balance = balanceCol >= 0 ? rawBalance : Math.max(0, spent - paid);
 
@@ -266,9 +298,9 @@ export function parseCsvToDiecast(text: string): {
       mrp: parseNum(val(row, mrpCol)),
       shippingCost: parseNum(val(row, shippingCostCol)),
       seller: val(row, sellerCol),
-      status: normaliseStatus(val(row, statusCol)) || "In Hand",
-      payment: val(row, paymentCol) || "Paid",
-      paid: paid || spent,
+      status,
+      payment: money.payment,
+      paid,
       date: val(row, dateCol),
       month: val(row, monthCol),
       orderDate: val(row, oDateCol),

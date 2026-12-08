@@ -12,6 +12,7 @@ import {
   excelText,
   generateDiecastCsvTemplate,
   importDelta,
+  importedPayment,
   parseCsvRows,
   parseCsvToDiecast,
 } from "@/lib/csv";
@@ -103,3 +104,21 @@ assert.equal(marked.cars[0].size, "1:64", "the marker is ours, not part of the s
 assert.equal(marked.cars[0].carNumber, "2/10");
 
 console.log("csv: a scale and a collector number survive Excel.");
+
+// A file silent about money: an order not yet here owes all of it; a car in hand is paid.
+assert.deepEqual(importedPayment("", "", 1399, "Ordered"), { payment: "Pending", paid: 0 });
+assert.deepEqual(importedPayment("", "", 1399, "In Hand"), { payment: "Paid", paid: 1399 });
+// What the file says wins, and an explicit 0 stays 0 rather than becoming the cost.
+assert.deepEqual(importedPayment("Paid", "", 1399, "Ordered"), { payment: "Paid", paid: 1399 });
+assert.deepEqual(importedPayment("", "0", 1399, "In Hand"), { payment: "Pending", paid: 0 });
+assert.deepEqual(importedPayment("", "₹500", 1399, "PO"), { payment: "Partial", paid: 500 });
+{
+  const [ordered, inHand] = parseCsvToDiecast(
+    "Make,Model,Status,Cost\nMini,Cooper,Ordered,1399\nMini,Cooper S,In Hand,1399",
+  ).cars;
+  assert.equal(ordered.payment, "Pending");
+  assert.equal(ordered.paid, 0);
+  assert.equal(ordered.balance, 1399);
+  assert.equal(inHand.payment, "Paid");
+  assert.equal(inHand.balance, 0);
+}
