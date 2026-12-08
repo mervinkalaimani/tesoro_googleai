@@ -1326,6 +1326,44 @@ const TOP_COLOURS = [
   "color-mix(in oklab, var(--primary) 34%, #fff)",
 ];
 
+/**
+ * A part of the Top 5 bar's name and value, as much as fits whole: both, the value alone, or
+ * nothing. What does not fit is taken out of the flow and hidden, where it can still be measured.
+ */
+function SegmentLabel({ name, value }: { name: string; value: string }) {
+  const row = useRef<HTMLSpanElement>(null);
+  const [fit, setFit] = useState<"both" | "value" | "none">("both");
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const [n, v] = Array.from(el.children) as HTMLElement[];
+    const measure = () => {
+      const room = el.clientWidth - 24; // px-3 each side
+      const gap = 6;
+      setFit(
+        n.offsetWidth + gap + v.offsetWidth <= room
+          ? "both"
+          : v.offsetWidth <= room
+            ? "value"
+            : "none",
+      );
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [name, value]);
+  const gone = "absolute invisible";
+  return (
+    <span
+      ref={row}
+      className="relative hidden h-full w-full items-center gap-1.5 whitespace-nowrap px-3 text-sm sm:flex"
+    >
+      <span className={fit === "both" ? "" : gone}>{name}</span>
+      <span className={`font-semibold tabular-nums ${fit === "none" ? gone : ""}`}>{value}</span>
+    </span>
+  );
+}
+
 function pickTopValue(r: Diecast, key: TopKey) {
   switch (key) {
     case "make":
@@ -1425,12 +1463,13 @@ function TopTenGrid({
         </div>
       </div>
 
-      {/* Laid out like iPhone storage: one bar split by share of the whole,
-          then a legend with each value underneath. Tap a row for its cars. */}
+      {/* Laid out like iPhone storage: one bar split by share of the whole. From sm: each part
+          carries its own name and value; a phone's parts are too narrow, so there a legend sits
+          underneath. Tap a part, or a legend row, for its cars. */}
       {items.length > 0 ? (
         <div className="flex min-h-0 flex-1 flex-col gap-3">
-          {/* Values appear on hover, or on a tap for touch screens, in a small
-              label over the part of the bar being pointed at. */}
+          {/* The whole name and value also appear on hover, in a small label over the part being
+              pointed at, for a part too narrow to show them. */}
           <div className="relative pt-6">
             {active !== null && items[active] && (
               <div
@@ -1447,7 +1486,7 @@ function TopTenGrid({
               </div>
             )}
             <div
-              className="flex h-6 w-full gap-[2px] overflow-hidden rounded-md"
+              className="flex h-6 w-full gap-[2px] overflow-hidden rounded-md sm:h-10"
               role="img"
               aria-label={items.map((it) => `${it.name} ${fmt(it.value)}`).join(", ")}
               onMouseLeave={() => setActive(null)}
@@ -1458,8 +1497,8 @@ function TopTenGrid({
                   type="button"
                   aria-label={`${it.name}: ${fmt(it.value)}`}
                   onMouseEnter={() => setActive(i)}
-                  onClick={() => setActive((cur) => (cur === i ? null : i))}
-                  className={`h-full transition-[width,opacity] duration-700 ease-out motion-reduce:transition-none ${
+                  onClick={() => setSelected(it.name)}
+                  className={`h-full min-w-0 overflow-hidden text-left transition-[width,opacity] duration-700 ease-out motion-reduce:transition-none ${
                     active !== null && active !== i ? "opacity-50" : ""
                   }`}
                   style={{
@@ -1468,27 +1507,20 @@ function TopTenGrid({
                     background: TOP_COLOURS[i],
                     transitionDelay: grown ? `${i * 40}ms` : "0ms",
                     transitionProperty: grown ? undefined : "none",
+                    // The two darkest parts take white text; the lighter three, dark.
+                    color: i < 2 ? "#fff" : "rgb(0 0 0 / 0.8)",
                   }}
-                />
+                >
+                  <SegmentLabel name={it.name} value={fmt(it.value)} />
+                </button>
               ))}
             </div>
           </div>
 
-          {/* Names only, small. On a phone three to a row, two rows. From sm: up one
-              row, each name starting where its part of the bar starts and moving
-              with it, so the legend reads straight off the bar. */}
-          <ul className="grid grid-cols-3 gap-x-3 gap-y-1.5 sm:flex sm:gap-x-[2px]">
+          {/* A phone's legend: names only, small, three to a row, two rows. */}
+          <ul className="grid grid-cols-3 gap-x-3 gap-y-1.5 sm:hidden">
             {items.map((it, i) => (
-              <li
-                key={i}
-                className="min-w-0 sm:shrink-0 sm:overflow-hidden sm:pr-2 sm:transition-[width] sm:duration-700 sm:ease-out motion-reduce:sm:transition-none sm:[width:var(--w)]"
-                style={
-                  {
-                    "--w": grown ? `${share(it.value)}%` : "0%",
-                    transitionDelay: grown ? `${i * 40}ms` : "0ms",
-                  } as React.CSSProperties
-                }
-              >
+              <li key={i} className="min-w-0">
                 <button
                   type="button"
                   onClick={() => setSelected(it.name)}
