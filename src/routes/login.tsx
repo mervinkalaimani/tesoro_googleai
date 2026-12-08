@@ -14,7 +14,7 @@ import {
 } from "@/lib/auth-store";
 import { useOAuthProviders } from "@/lib/deployment-settings";
 import { rememberSession, setRememberSession } from "@/integrations/supabase/session-storage";
-import { SplashMark } from "@/components/brand-mark";
+import { HomeScreenMark, SplashMark } from "@/components/brand-mark";
 import { LoginCarWall, LoginShowcase } from "@/components/login-showcase";
 import { PhoneField } from "@/components/phone-field";
 import { Face, ProfilePicker } from "@/components/profile-picker";
@@ -325,7 +325,11 @@ function LoginPage() {
             <h1 className="sr-only lg:hidden">
               <SplashMark />
             </h1>
-            {/* The mark and the line about the app are on the car wall beside it. */}
+            {/* On a wide screen the mark and its line sit over the heading, where they read. */}
+            <HomeScreenMark className="hidden w-64 lg:block" />
+            <p className="mb-16 mt-3 hidden text-sm font-bold uppercase tracking-[0.2em] text-muted-foreground lg:block">
+              Your collection, <span className="text-primary">on the shelf.</span>
+            </p>
             <h1 className="hidden text-5xl font-extrabold uppercase tracking-tight lg:block">
               {view === "reset" ? "Reset" : view === "signup-details" ? "Sign up" : "Sign in"}
             </h1>
