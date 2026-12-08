@@ -149,12 +149,16 @@ type Shipment = {
 /**
  * What has been paid ahead and what is still owed on a parcel, worked out car by car: the cars in one
  * parcel can come from different order dates, and each carries its own advance. A pre-order always
- * says it; any other parcel says it once a car in it has something paid and something still due.
+ * says it; so does an order not yet in hand with any cost on it (unpaid shows the full total due,
+ * fully paid shows "Paid"); a delivered one only when something is paid and something still due.
  */
 function advanceOf(s: Shipment) {
   const paid = s.items.reduce((t, r) => t + (r.paid || 0), 0);
   const balance = s.items.reduce((t, r) => t + Math.max((r.spent || 0) - (r.paid || 0), 0), 0);
-  const show = normaliseStatus(s.status) === "PO" || (paid > 0 && balance > 0);
+  const show =
+    normaliseStatus(s.status) === "PO" ||
+    (paid > 0 && balance > 0) ||
+    (!s.delivered && paid + balance > 0);
   return { paid, balance, show };
 }
 
