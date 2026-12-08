@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  ArrowDown,
+  ArrowDownToLine,
   Download,
   Layers,
   Plus,
@@ -228,6 +230,10 @@ function paymentOf(pay: string, advance: string, cost: number, status: string) {
   const paid = p === "Paid" ? cost : p === "Pending" ? 0 : adv;
   return { payment: p, paid, balance: cost - paid };
 }
+
+/** The round buttons that hang off a table cell to copy its value down. */
+const COPY_BTN =
+  "flex size-7 cursor-pointer items-center justify-center rounded-full border border-border bg-popover text-muted-foreground shadow-sm hover:text-primary";
 
 /** Short fields get short columns: a year is 4 characters, a car number 8, an amount 4. */
 const COL_W: Partial<Record<FieldKey, string>> = {
@@ -663,6 +669,44 @@ export function BulkAddCarsDialog({
 
   const setRow = (key: string, patch: Values) =>
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  /**
+   * Whether row `i`'s value in `key` can be copied into the row under it: there is one, it says
+   * something else, and it is not a car inside a pack, whose price the box carries.
+   */
+  const canCopyDown = (i: number, key: FieldKey) => {
+    const below = rows[i + 1];
+    const v = (rows[i]?.[key] ?? "").trim();
+    return Boolean(
+      v &&
+      below &&
+      (below[key] ?? "").trim() !== v &&
+      !(below.pack && (key === "cost" || key === "mrp")),
+    );
+  };
+  /** Copy one cell's value into the cell under it, and no further. */
+  const copyDown = (i: number, key: FieldKey) => {
+    const below = rows[i + 1];
+    if (below) setRow(below.key, { [key]: rows[i][key] ?? "" });
+  };
+  /**
+   * The empty cells straight under row `i`, down to the next one that has a value (or a car in a
+   * pack, whose price the box carries). Where Fill down puts row `i`'s value.
+   */
+  const emptyRunBelow = (i: number, key: FieldKey) => {
+    const run: string[] = [];
+    if (!(rows[i]?.[key] ?? "").trim()) return run;
+    for (const r of rows.slice(i + 1)) {
+      if ((r[key] ?? "").trim() || (r.pack && (key === "cost" || key === "mrp"))) break;
+      run.push(r.key);
+    }
+    return run;
+  };
+  /** Copy one cell's value down every empty cell under it, stopping at the next filled one. */
+  const fillDown = (i: number, key: FieldKey) => {
+    const into = new Set(emptyRunBelow(i, key));
+    const v = rows[i][key] ?? "";
+    setRows((rs) => rs.map((r) => (into.has(r.key) ? { ...r, [key]: v } : r)));
+  };
 
   /**
    * One scanned car into the table. A field that is the same for all and agrees
@@ -1434,7 +1478,10 @@ export function BulkAddCarsDialog({
                           In pack {r.pack}
                         </td>
                       ) : (
-                        <td key={f.key} className={`${COL_W[f.key] ?? "min-w-[10rem]"} p-1`}>
+                        <td
+                          key={f.key}
+                          className={`${COL_W[f.key] ?? "min-w-[10rem]"} group/cell relative p-1`}
+                        >
                           <FieldInput
                             def={f}
                             compact
@@ -1447,6 +1494,35 @@ export function BulkAddCarsDialog({
                             )}
                             onChange={(v) => setRow(r.key, { [f.key]: v })}
                           />
+                          {/* Hang off the bottom of a filled cell while it is pointed at: copy to
+                              the row below when it says something else, and fill down when two or
+                              more empty cells follow, which one copy would not reach. */}
+                          {(canCopyDown(i, f.key) || emptyRunBelow(i, f.key).length > 1) && (
+                            <div className="absolute -bottom-3.5 left-1/2 z-10 flex -translate-x-1/2 gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/cell:opacity-100 group-focus-within/cell:opacity-100">
+                              {canCopyDown(i, f.key) && (
+                                <button
+                                  type="button"
+                                  onClick={() => copyDown(i, f.key)}
+                                  aria-label={`Copy ${f.label.toLowerCase()} to the row below`}
+                                  title="Copy to the row below"
+                                  className={COPY_BTN}
+                                >
+                                  <ArrowDown className="size-4" />
+                                </button>
+                              )}
+                              {emptyRunBelow(i, f.key).length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => fillDown(i, f.key)}
+                                  aria-label={`Fill ${f.label.toLowerCase()} down the ${emptyRunBelow(i, f.key).length} empty rows below`}
+                                  title={`Fill down the ${emptyRunBelow(i, f.key).length} empty rows below`}
+                                  className={COPY_BTN}
+                                >
+                                  <ArrowDownToLine className="size-4" />
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </td>
                       ),
                     )}
