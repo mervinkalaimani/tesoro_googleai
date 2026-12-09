@@ -6,6 +6,8 @@ import {
   ArrowUpDown,
   BadgeCheck,
   Check,
+  Download,
+  EllipsisVertical,
   Filter,
   X,
   Layers,
@@ -417,6 +419,7 @@ function CatalogPage() {
   const [backToDetails, setBackToDetails] = useState(false);
   const [pushing, setPushing] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
+  const [gettingLatest, setGettingLatest] = useState(false);
   const [editing, setEditing] = useState<CatalogCar | "new" | null>(null);
   const [merging, setMerging] = useState(false);
   /** Owner only: the entry being removed, with the confirm open over it. */
@@ -892,25 +895,53 @@ function CatalogPage() {
       >
         {isAdmin && (
           <>
-            <Button
-              size="sm"
-              variant="outline"
-              className="gap-1.5"
-              onClick={() => setPushing(true)}
-              title="Send the catalogue's details, and its photos, to every collection holding these castings"
-            >
-              <RefreshCw className="size-4" />
-              <span className="max-sm:sr-only">Push to all</span>
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="gap-1.5"
-              onClick={() => setMerging(true)}
-            >
-              <Merge className="size-4" />
-              <span className="max-sm:sr-only">Duplicates</span>
-            </Button>
+            {/* The catalogue's upkeep, out of the way of New casting. */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" className="px-2" aria-label="Catalogue tools">
+                  {gettingLatest ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <EllipsisVertical className="size-4" />
+                  )}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  disabled={gettingLatest}
+                  onSelect={async () => {
+                    setGettingLatest(true);
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    const { data, error } = await (supabase as any).rpc(
+                      "catalog_get_latest_from_uploaders",
+                    );
+                    setGettingLatest(false);
+                    if (error) {
+                      toast.error(error.message || "Could not get the latest");
+                      return;
+                    }
+                    const n = Number(data) || 0;
+                    if (n > 0) refreshCatalog();
+                    toast.success(
+                      n === 0
+                        ? "Every entry already matches its uploader's car"
+                        : `Updated ${n} ${n === 1 ? "entry" : "entries"} from their uploaders' cars`,
+                    );
+                  }}
+                >
+                  <Download className="size-4" />
+                  Get latest
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setPushing(true)}>
+                  <RefreshCw className="size-4" />
+                  Push to all
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setMerging(true)}>
+                  <Merge className="size-4" />
+                  Duplicates
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button size="sm" className="gap-1.5" onClick={() => setEditing("new")}>
               <Plus className="size-4" />
               New casting
