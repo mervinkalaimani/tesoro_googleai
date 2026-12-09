@@ -39,6 +39,7 @@ import { SortSelect, type SortDir } from "@/components/filter-select";
 import { compareCarNumbers } from "@/lib/car-number";
 import { carNumberOf, carSubLine } from "@/lib/car-subline";
 import { toDateInputValue } from "@/lib/date-utils";
+import { FlipList } from "@/components/motion";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -654,6 +655,7 @@ function InventoryPage() {
       ? `${rows.length.toLocaleString()} cars`
       : `${groups.length.toLocaleString()} castings · ${rows.length.toLocaleString()} cars`;
   const shown = display.slice(0, visibleCount);
+  const shownIds = shown.map(({ car }) => car.id);
 
   const chips = (
     <>
@@ -1048,7 +1050,8 @@ function InventoryPage() {
 
       {view !== "table" ? (
         <>
-          <div className={view === "blister" ? BLISTER_GRID_COLS : GRID_COLS}>
+          {/* Re-sorted, the cards glide to their new places; an undone delete slides back in. */}
+          <FlipList ids={shownIds} className={view === "blister" ? BLISTER_GRID_COLS : GRID_COLS}>
             {shown.map(({ car: r, n, total, lead }, i) =>
               view === "blister" ? (
                 <BlisterTile
@@ -1078,7 +1081,7 @@ function InventoryPage() {
                 />
               ),
             )}
-          </div>
+          </FlipList>
           {shown.length === 0 && (
             <p className="card-elevated p-8 text-center text-sm text-muted-foreground">
               No cars match.
@@ -1088,7 +1091,7 @@ function InventoryPage() {
       ) : (
         <>
           {/* Phones get the same rows as cards */}
-          <div className="space-y-2 md:hidden">
+          <FlipList ids={shownIds} className="space-y-2 md:hidden">
             {shown.map(({ car: r, n, lead }, i) => (
               <CarListCard
                 showCost={false}
@@ -1105,7 +1108,7 @@ function InventoryPage() {
                 No cars match those filters.
               </p>
             )}
-          </div>
+          </FlipList>
 
           <div className="card-elevated hidden overflow-x-auto md:block max-h-[calc(100vh-10.5rem)] overflow-y-auto">
             <table className="w-full min-w-[1160px] table-fixed text-sm">
@@ -1132,7 +1135,7 @@ function InventoryPage() {
                 </tr>
               </thead>
 
-              <tbody>
+              <FlipList as="tbody" ids={shownIds}>
                 {shown.map(({ car: r, n, total, lead }, i) => (
                   <tr
                     key={r.id + i}
@@ -1201,7 +1204,7 @@ function InventoryPage() {
                     </td>
                   </tr>
                 )}
-              </tbody>
+              </FlipList>
             </table>
           </div>
         </>

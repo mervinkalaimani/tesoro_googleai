@@ -24,6 +24,7 @@ import { ModalGlassGuard } from "@/components/modal-glass-guard";
 import { DatePickerOnTap } from "@/components/date-picker-on-tap";
 import { BootSplash } from "@/components/brand-mark";
 import { MarketCatalogueBridge } from "@/market/use-market";
+import { installMotion } from "@/components/motion";
 
 function NotFoundComponent() {
   return (
@@ -262,6 +263,8 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // Presses, leans and the light on cards, for the whole page at once.
+  useEffect(installMotion, []);
 
   return (
     <QueryClientProvider client={queryClient}>

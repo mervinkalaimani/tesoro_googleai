@@ -19,6 +19,7 @@ import { useAuth } from "@/lib/auth-store";
 import { planOf, trialDaysLeft, type PaidPlan, type Plan } from "@/lib/tiers";
 import { Button } from "@/components/ui/button";
 import { KpiBand, KpiTile } from "@/components/kpi";
+import { CountUp } from "@/components/motion";
 import { SubscriptionRequests } from "@/components/subscription-requests";
 import { cn } from "@/lib/utils";
 
@@ -230,13 +231,13 @@ function DashboardPage() {
       <KpiBand>
         <KpiTile
           label="Accounts"
-          value={stats.total.toLocaleString()}
+          value={<CountUp value={stats.total} />}
           sub="Everyone who has signed up"
           icon={<Users className="size-4" />}
         />
         <KpiTile
           label="Joined this week"
-          value={stats.week.toLocaleString()}
+          value={<CountUp value={stats.week} />}
           sub={`${stats.today} today · ${stats.month} in 30 days`}
           icon={<UserPlus className="size-4" />}
           tone="emerald"
@@ -244,14 +245,14 @@ function DashboardPage() {
         />
         <KpiTile
           label="Paying"
-          value={stats.paying.toLocaleString()}
+          value={<CountUp value={stats.paying} />}
           sub="Plus and Pro, not counting the owner"
           icon={<Sparkles className="size-4" />}
           tone="violet"
         />
         <KpiTile
           label="On trial"
-          value={stats.trials.toLocaleString()}
+          value={<CountUp value={stats.trials} />}
           sub={stats.trials ? "Deciding right now" : "Nobody mid-trial"}
           icon={<Rocket className="size-4" />}
           tone="amber"
@@ -259,7 +260,7 @@ function DashboardPage() {
         />
         <KpiTile
           label="Asked to upgrade"
-          value={stats.asked.toLocaleString()}
+          value={<CountUp value={stats.asked} />}
           sub={stats.asked ? "Waiting on an admin" : "Nothing outstanding"}
           icon={<BellRing className="size-4" />}
           tone="amber"
@@ -267,7 +268,7 @@ function DashboardPage() {
         />
         <KpiTile
           label="Awaiting approval"
-          value={stats.pending.toLocaleString()}
+          value={<CountUp value={stats.pending} />}
           sub={stats.pending ? "New sign-ups to let in" : "Nobody waiting"}
           icon={<UserCheck className="size-4" />}
           tone="sky"
@@ -275,7 +276,7 @@ function DashboardPage() {
         />
         <KpiTile
           label="Admins"
-          value={stats.admins.toLocaleString()}
+          value={<CountUp value={stats.admins} />}
           sub="Including the owner"
           icon={<ShieldCheck className="size-4" />}
           tone="sky"

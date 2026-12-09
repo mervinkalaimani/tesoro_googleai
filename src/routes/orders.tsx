@@ -35,6 +35,7 @@ import { ExportButton } from "@/components/export-button";
 import { OrdersSheet } from "@/components/orders-sheet";
 import { statusLabel, statusTone } from "@/lib/order-status";
 import { ProGate } from "@/components/pro-gate";
+import { CountUp, Expand, FlipList, useDirection } from "@/components/motion";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({
@@ -326,15 +327,13 @@ function ShipmentCard({
       </header>
 
       {/* 12px all round, and the boxes inside at 24px (the card) minus 12px: concentric corners. */}
-      {!docked && carsOpen && (
+      <Expand open={!docked && carsOpen}>
         <div className="border-t border-border">
-          <div>
-            {s.items.map((c) => (
-              <ContentsItem key={c.id} car={c} onOpen={() => onOpenCar(c)} />
-            ))}
-          </div>
+          {s.items.map((c) => (
+            <ContentsItem key={c.id} car={c} onOpen={() => onOpenCar(c)} />
+          ))}
         </div>
-      )}
+      </Expand>
       {/* On a phone the two buttons are a row of their own, as they were: they share the width. */}
       <footer className="flex w-full items-center border-t border-border px-2 py-1 sm:hidden">
         <ExportButton
@@ -496,7 +495,14 @@ function OrdersTable({
             {showActions && <th className={th} aria-label="Actions" />}
           </tr>
         </thead>
-        <tbody>
+        {/* Re-sorted, the rows glide to their new places. */}
+        <FlipList
+          as="tbody"
+          ids={sections.flatMap((sec) => [
+            ...(sec.title ? [`h|${sec.title}`] : []),
+            ...sec.items.flatMap((s) => [s.key, `${s.key}|cars`]),
+          ])}
+        >
           {sections.map((sec) => [
             sec.title ? (
               <tr key={`h|${sec.title}`} className="border-t border-border/60 bg-muted/30">
@@ -586,17 +592,18 @@ function OrdersTable({
                     </td>
                   )}
                 </tr>,
-                open ? (
-                  <tr key={`${s.key}|cars`} className="border-t border-border/40 bg-muted/20">
-                    <td colSpan={columns} className="p-0">
-                      <div>
+                // Always there, at no height while shut, so the cars open out of the row above.
+                <tr key={`${s.key}|cars`}>
+                  <td colSpan={columns} className="p-0">
+                    <Expand open={open}>
+                      <div className="border-t border-border/40 bg-muted/20">
                         {s.items.map((c) => (
                           <ContentsItem key={c.id} car={c} onOpen={() => onOpenCar(c)} />
                         ))}
                       </div>
-                    </td>
-                  </tr>
-                ) : null,
+                    </Expand>
+                  </td>
+                </tr>,
               ];
             }),
           ])}
@@ -607,7 +614,7 @@ function OrdersTable({
               </td>
             </tr>
           )}
-        </tbody>
+        </FlipList>
       </table>
     </div>
   );
@@ -728,6 +735,7 @@ function OrdersPage() {
   // Seeded from ?tab= so a dashboard tile lands on the right segment; the
   // segments stay free to change it afterwards.
   const [tab, setTab] = useState<Tab>(search.tab ?? "all");
+  const tabDir = useDirection(TABS.findIndex((t) => t.value === tab));
   const [seller, setSeller] = useState("all");
   /**
    * Which ID gathers the cards: the parcel they arrive in, or the purchase they
@@ -943,12 +951,19 @@ function OrdersPage() {
     <div className="mx-auto max-w-[1600px] space-y-3 p-3 md:p-6">
       <PageHeading
         title="My Orders"
-        subtitle={`${inShipmentOrders.length} ${inShipmentOrders.length === 1 ? "order" : "orders"} in shipment · ${inShipmentCarCount} ${inShipmentCarCount === 1 ? "car" : "cars"}`}
+        subtitle={
+          <>
+            <CountUp value={inShipmentOrders.length} />{" "}
+            {inShipmentOrders.length === 1 ? "order" : "orders"} in shipment ·{" "}
+            <CountUp value={inShipmentCarCount} /> {inShipmentCarCount === 1 ? "car" : "cars"}
+          </>
+        }
       >
         {/* The two actions that make or change an order sit beside the title. */}
         <Button
           size="sm"
           variant="outline"
+          className="gap-1.5"
           onClick={() => {
             setSelectedShippingId("");
             setBatchHidesDelivered(false);
@@ -958,6 +973,10 @@ function OrdersPage() {
           aria-label={`Update an order by its ${groupBy === "order" ? "order ID" : "shipping ID"}`}
         >
           <Pencil className="size-3.5" />
+          {/* An icon until it is pointed at, when it says what it does. */}
+          <span className="reveal-label">
+            <span>Update order</span>
+          </span>
         </Button>
         <BulkAddCarsDialog
           trigger={
@@ -1061,7 +1080,8 @@ function OrdersPage() {
         // The panel is a column beside the list, so it starts on the same line as the first order
         // and stays in view as the list scrolls.
         <div className="flex items-start">
-          <div className="min-w-0 flex-1 space-y-5">
+          {/* A new segment comes in from the side its tab is on. */}
+          <div key={tab} data-slide={tabDir} className="min-w-0 flex-1 space-y-5">
             {wide && shipments.length > 0 ? (
               <OrdersTable
                 sections={
@@ -1092,19 +1112,21 @@ function OrdersPage() {
                       </span>
                     </h2>
                   )}
-                  {sec.items.map((s) => (
-                    <ShipmentCard
-                      key={s.key}
-                      s={s}
-                      docked={docked}
-                      withAdvance={shipments.some((x) => advanceOf(x).show)}
-                      compact={docked && Boolean(panelOrder)}
-                      selected={panelKey === s.key}
-                      onSelect={() => setPanelKey((k) => (k === s.key ? null : s.key))}
-                      onOpenCar={(car) => drawer.open(car)}
-                      onEdit={() => editOrder(s)}
-                    />
-                  ))}
+                  <FlipList ids={sec.items.map((s) => s.key)} className="space-y-3">
+                    {sec.items.map((s) => (
+                      <ShipmentCard
+                        key={s.key}
+                        s={s}
+                        docked={docked}
+                        withAdvance={shipments.some((x) => advanceOf(x).show)}
+                        compact={docked && Boolean(panelOrder)}
+                        selected={panelKey === s.key}
+                        onSelect={() => setPanelKey((k) => (k === s.key ? null : s.key))}
+                        onOpenCar={(car) => drawer.open(car)}
+                        onEdit={() => editOrder(s)}
+                      />
+                    ))}
+                  </FlipList>
                 </section>
               ))}
             {shipments.length === 0 && (

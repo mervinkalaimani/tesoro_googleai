@@ -2,6 +2,7 @@ import { isIso } from "@/lib/status";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ChevronRight, Eye, EyeOff, Settings, Sparkles, Table, Wrench, X } from "lucide-react";
+import { MorphIcon } from "@/components/motion";
 
 import { openProDialog } from "@/components/pro-dialog";
 import { paidPlanOf } from "@/lib/tiers";
@@ -187,7 +188,11 @@ function MobileAccountMenu() {
                   }}
                   aria-label={hidden ? "Show cost details" : "Hide cost details"}
                 >
-                  {hidden ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                  <MorphIcon
+                    on={hidden}
+                    off={<Eye className="size-3.5" />}
+                    onIcon={<EyeOff className="size-3.5" />}
+                  />
                 </Button>
               </div>
               <div className="text-display mt-1 truncate text-xl font-bold tabular-nums text-foreground">

@@ -36,6 +36,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { useApp } from "@/lib/store";
 import { uses } from "@/lib/use-cases";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { growFromPress, shrinkToPress } from "@/components/motion";
+import { catalogIdFor } from "@/lib/car-id";
 import type { Diecast } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { BlisterTile, CarOverlay } from "@/components/blister-tile";
@@ -189,14 +191,12 @@ export function CarDrawerProvider({ children }: { children: ReactNode }) {
     setCurrentCarId(null);
     setActivityOpen(false);
   }, []);
+  /** Closed by the person (×, Esc, a tap outside): it shrinks back into the card it came from. */
+  const dismiss = useCallback(() => shrinkToPress(close), [close]);
 
   const handleViewInCatalog = useCallback(
     (targetCar: Diecast) => {
-      const found = catalog.find(
-        (c) =>
-          (targetCar.catalogId && c.car_id.toUpperCase() === targetCar.catalogId.toUpperCase()) ||
-          isCarMatchingCatalog(targetCar, c),
-      );
+      const found = findCatalogMatch(targetCar, catalog);
 
       const catCar: CatalogCar = found || {
         car_id: targetCar.catalogId || targetCar.id,
@@ -275,7 +275,7 @@ export function CarDrawerProvider({ children }: { children: ReactNode }) {
       <Dialog
         open={Boolean(car)}
         onOpenChange={(v) => {
-          if (!v) close();
+          if (!v) dismiss();
         }}
       >
         {/* The close button is the dialog's own now, and it shows on a desktop
@@ -300,10 +300,14 @@ export function CarDrawerProvider({ children }: { children: ReactNode }) {
               "--dock": activityOpen && docked ? `calc(${DOCK_W} + ${DOCK_GAP})` : "0rem",
             } as React.CSSProperties
           }
-          className="max-sm:top-0 max-sm:inset-x-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none max-sm:p-0 max-sm:pb-0 max-sm:flex max-sm:flex-col overflow-hidden rounded-3xl border-border bg-background p-0 sm:p-0 gap-0 block text-foreground shadow-2xl sm:max-h-[92vh] sm:w-fit sm:max-w-[calc(100vw-2rem)] sm:flex sm:items-stretch sm:overflow-visible sm:rounded-none sm:border-transparent sm:bg-transparent sm:shadow-none sm:transition-[width] sm:duration-300 sm:ease-out"
+          className="max-sm:top-0 max-sm:inset-x-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none max-sm:p-0 max-sm:pb-0 max-sm:flex max-sm:flex-col overflow-hidden rounded-3xl border-border bg-background p-0 sm:p-0 gap-0 block text-foreground shadow-2xl sm:max-h-[92vh] sm:w-fit sm:max-w-[calc(100vw-2rem)] sm:flex sm:items-stretch sm:overflow-visible sm:rounded-none sm:border-transparent sm:bg-transparent sm:shadow-none sm:transition-[width] sm:duration-[450ms] sm:ease-[var(--ease-spring)]"
         >
           {car && (
-            <div className="max-sm:contents sm:max-h-[92vh] sm:overflow-hidden sm:rounded-3xl sm:border sm:border-border sm:bg-background sm:shadow-2xl">
+            // Grows out of the card that was tapped, rather than appearing in the middle.
+            <div
+              ref={growFromPress}
+              className="max-sm:contents sm:max-h-[92vh] sm:overflow-hidden sm:rounded-3xl sm:border sm:border-border sm:bg-background sm:shadow-2xl"
+            >
               <CarPopupContent
                 activity={{
                   docked,
@@ -316,7 +320,7 @@ export function CarDrawerProvider({ children }: { children: ReactNode }) {
                   toggle: () => togglePanel("catalogue"),
                 }}
                 car={car}
-                onClose={close}
+                onClose={dismiss}
                 onEdit={() => handleEdit(car)}
                 onViewInCatalog={() => handleViewInCatalog(car)}
                 onOpenCatalogEntry={(entry) => {
@@ -667,7 +671,7 @@ function DockPanel({
   return (
     <aside
       aria-hidden={!open}
-      className="relative hidden shrink-0 overflow-hidden transition-[width,padding,opacity] duration-300 ease-out sm:block"
+      className="relative hidden shrink-0 overflow-hidden transition-[width,padding,opacity] duration-[450ms] ease-[var(--ease-spring)] sm:block"
       style={{
         width: open ? `calc(${DOCK_W} + ${DOCK_GAP})` : 0,
         paddingLeft: open ? DOCK_GAP : 0,
@@ -1286,7 +1290,7 @@ function DesktopShell({
   children: ReactNode;
 }) {
   return (
-    <div className="flat-cards hidden md:flex md:max-h-[92vh] md:w-[min(960px,calc(100vw-4rem-var(--dock,0rem)))] md:transition-[width] md:duration-300 md:flex-col">
+    <div className="flat-cards hidden md:flex md:max-h-[92vh] md:w-[min(960px,calc(100vw-4rem-var(--dock,0rem)))] md:transition-[width] md:duration-[450ms] md:ease-[var(--ease-spring)] md:flex-col">
       {/* The name, left; the close button, right. Pinned. */}
       <div className="flex shrink-0 min-w-0 items-start justify-between gap-4 px-7 pb-4 pt-7">
         <div className="min-w-0 flex-1">
@@ -1347,17 +1351,32 @@ function DesktopShell({
   );
 }
 
+/**
+ * The catalogue entry a car is: by its catalogue ID, else the first that matches it.
+ *
+ * The car's catalogue ID is worked out once here. Left to the matcher, it was
+ * worked out again for every entry, and each time read the whole catalogue —
+ * two seconds before the car's page could open.
+ */
+function findCatalogMatch(car: Diecast, catalog: CatalogCar[]): CatalogCar | undefined {
+  const id = (car.catalogId || "").trim().toUpperCase();
+  if (id) {
+    const byId = catalog.find((c) => (c.car_id || "").trim().toUpperCase() === id);
+    if (byId) return byId;
+  }
+  let resolved = car;
+  try {
+    resolved = { ...car, catalogId: catalogIdFor(car) };
+  } catch {
+    // No ID can be minted for it; the matcher tries, and fails, per entry as before.
+  }
+  return catalog.find((c) => isCarMatchingCatalog(resolved, c));
+}
+
 /** "Added by Mervin on 29, Sept '26": who filed the casting, for the foot of the page. */
 function AddedBy({ car }: { car: Diecast }) {
   const { catalog } = useCatalog();
-  const entry = useMemo(() => {
-    const id = (car.catalogId || "").trim().toUpperCase();
-    if (id) {
-      const byId = catalog.find((c) => (c.car_id || "").trim().toUpperCase() === id);
-      if (byId) return byId;
-    }
-    return catalog.find((c) => isCarMatchingCatalog(car, c));
-  }, [catalog, car]);
+  const entry = useMemo(() => findCatalogMatch(car, catalog), [catalog, car]);
   const fetched = entry ? addedByName(entry, resolveCatalogUserId) : "";
   const who = entry?.created_by || fetched === "fetching the car" ? fetched : "";
   const on = formatDayMonthYear(entry?.created_at) || formatDayMonthYear(car.createdAt) || "";
@@ -2418,14 +2437,7 @@ function CarRecordTab({ car, onViewInCatalog }: { car: Diecast; onViewInCatalog:
   const { catalog } = useCatalog();
   const mine = useCars();
 
-  const entry = useMemo(() => {
-    const id = (car.catalogId || "").trim().toUpperCase();
-    if (id) {
-      const byId = catalog.find((c) => (c.car_id || "").trim().toUpperCase() === id);
-      if (byId) return byId;
-    }
-    return catalog.find((c) => isCarMatchingCatalog(car, c));
-  }, [catalog, car]);
+  const entry = useMemo(() => findCatalogMatch(car, catalog), [catalog, car]);
 
   const edited = Boolean(entry?.updated_by);
   const addedOn = formatDayMonthYear(entry?.created_at) || formatDayMonthYear(car.createdAt) || "";
@@ -2568,15 +2580,7 @@ function CatalogueDock({
   onOpenEntry: (entry: CatalogCar) => void;
 }) {
   const { catalog } = useCatalog();
-  const entry = useMemo(
-    () =>
-      catalog.find(
-        (c) =>
-          (car.catalogId && c.car_id.toUpperCase() === car.catalogId.toUpperCase()) ||
-          isCarMatchingCatalog(car, c),
-      ) ?? null,
-    [catalog, car],
-  );
+  const entry = useMemo(() => findCatalogMatch(car, catalog) ?? null, [catalog, car]);
   const boxes = useMemo(() => (entry ? castingSiblings(entry, catalog) : []), [entry, catalog]);
   if (!entry) {
     return (
@@ -3217,7 +3221,7 @@ export function CatalogCarDetails({
         hideDragHandle
         hideClose
         disableSheetDismiss
-        className="max-sm:top-0 max-sm:inset-x-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none max-sm:p-0 max-sm:pb-0 max-sm:flex max-sm:flex-col overflow-hidden rounded-3xl border-border bg-background p-0 sm:p-0 gap-0 block text-foreground shadow-2xl sm:max-h-[92vh] sm:w-fit sm:max-w-[calc(100vw-2rem)] sm:flex sm:items-stretch sm:overflow-visible sm:rounded-none sm:border-transparent sm:bg-transparent sm:shadow-none sm:transition-[width] sm:duration-300 sm:ease-out"
+        className="max-sm:top-0 max-sm:inset-x-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:rounded-none max-sm:p-0 max-sm:pb-0 max-sm:flex max-sm:flex-col overflow-hidden rounded-3xl border-border bg-background p-0 sm:p-0 gap-0 block text-foreground shadow-2xl sm:max-h-[92vh] sm:w-fit sm:max-w-[calc(100vw-2rem)] sm:flex sm:items-stretch sm:overflow-visible sm:rounded-none sm:border-transparent sm:bg-transparent sm:shadow-none sm:transition-[width] sm:duration-[450ms] sm:ease-[var(--ease-spring)]"
       >
         {car && (
           <CatalogDetailsContent

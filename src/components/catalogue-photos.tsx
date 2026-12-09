@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Check, Copy, Loader2, Pencil, Search, TriangleAlert } from "lucide-react";
+import { MorphIcon } from "@/components/motion";
 import { toast } from "sonner";
 
 import { useCatalog } from "@/lib/catalog-store";
@@ -254,11 +255,11 @@ export function CataloguePhotos({ trailing }: { trailing?: ReactNode } = {}) {
                     title={searchWords(c)}
                     onClick={() => void copy(c)}
                   >
-                    {copied[c.car_id] ? (
-                      <Check className="size-3.5 text-emerald-500" />
-                    ) : (
-                      <Copy className="size-3.5" />
-                    )}
+                    <MorphIcon
+                      on={Boolean(copied[c.car_id])}
+                      off={<Copy className="size-3.5" />}
+                      onIcon={<Check className="size-3.5 text-emerald-500" />}
+                    />
                     <span className="sr-only">Copy search words for {c.name || c.car_id}</span>
                   </Button>
                   {/* Everything else about the casting. The box beside it

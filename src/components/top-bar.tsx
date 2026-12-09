@@ -487,7 +487,8 @@ export function TopBar() {
           // not read taller than they are.
           className={cn(
             "relative hidden h-11 gap-1.5 rounded-full md:inline-flex !shadow-[0_1px_0_oklch(1_0_0/0.5)_inset,0_5px_10px_-6px_var(--primary)]",
-            compact ? "w-11 px-0" : "px-4",
+            // Tight for room, it is a round + that opens out to say Add car when pointed at.
+            compact ? "min-w-11 px-[13px]" : "px-4",
           )}
           title={
             pendingDraft === "bulk"
@@ -498,7 +499,13 @@ export function TopBar() {
           }
         >
           <Plus className="size-4.5" />
-          {!compact && "Add car"}
+          {compact ? (
+            <span className="reveal-label">
+              <span>Add car</span>
+            </span>
+          ) : (
+            "Add car"
+          )}
           {pendingDraft && (
             <span
               aria-label="Unfinished car saved"

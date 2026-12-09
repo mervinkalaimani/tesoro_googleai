@@ -24,6 +24,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { KpiBand, KpiTile } from "@/components/kpi";
+import { CountUp, MorphIcon } from "@/components/motion";
 import { TRACKING_CARDS, uses } from "@/lib/use-cases";
 import { MySubscriptionRequest } from "@/components/subscription-requests";
 import { TrackingLink } from "@/components/tracking-link";
@@ -481,9 +482,9 @@ function DashboardPage() {
                 <span
                   title={`${totals.inHand.toLocaleString()} in hand of ${totals.count.toLocaleString()} cars`}
                 >
-                  {totals.inHand.toLocaleString()}
+                  <CountUp value={totals.inHand} />
                   <span className="ml-1 text-sm font-medium text-muted-foreground">
-                    /{totals.count.toLocaleString()}
+                    /<CountUp value={totals.count} />
                   </span>
                 </span>
               }
@@ -494,7 +495,9 @@ function DashboardPage() {
               icon={<Wallet className="size-4" />}
               label="Invested"
               tone="primary"
-              value={investmentHidden ? "••••••" : inrFull(totals.spent)}
+              value={
+                investmentHidden ? "••••••" : <CountUp value={totals.spent} format={inrFull} />
+              }
               // The eye sits on the header line, at the end, so the number has the whole width.
               // With every cost hidden there is nothing for it to reveal.
               action={
@@ -510,11 +513,11 @@ function DashboardPage() {
                     aria-label={investmentHidden ? "Show investment" : "Hide investment"}
                     className="grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-foreground"
                   >
-                    {investmentHidden ? (
-                      <EyeOff className="size-3.5" />
-                    ) : (
-                      <Eye className="size-3.5" />
-                    )}
+                    <MorphIcon
+                      on={investmentHidden}
+                      off={<Eye className="size-3.5" />}
+                      onIcon={<EyeOff className="size-3.5" />}
+                    />
                   </button>
                 )
               }
@@ -533,13 +536,13 @@ function DashboardPage() {
                   value={
                     k.inline ? (
                       <>
-                        {typeof k.value === "number" ? k.value.toLocaleString() : k.value}
+                        {typeof k.value === "number" ? <CountUp value={k.value} /> : k.value}
                         <span className="ml-2 text-sm font-medium text-muted-foreground">
                           {k.inline}
                         </span>
                       </>
                     ) : typeof k.value === "number" ? (
-                      k.value.toLocaleString()
+                      <CountUp value={k.value} />
                     ) : (
                       k.value
                     )

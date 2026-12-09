@@ -37,6 +37,7 @@ import { loadTaste, ownedCandidates, saveTaste, topValues, type Taste } from "@/
 import type { Diecast } from "@/lib/types";
 import { useApp } from "@/lib/store";
 import { USE_CASES, uses } from "@/lib/use-cases";
+import { MorphIcon, useDirection } from "@/components/motion";
 import { cn } from "@/lib/utils";
 
 const STEPS = [
@@ -219,6 +220,7 @@ export function WelcomeWizard({ onDone }: { onDone: () => void }) {
   const showTracking = uses(useCases, "tracking");
   const [extra, setExtra] = useState({ seller: "", price: "", status: "In Hand" });
   const [step, setStep] = useState(0);
+  const stepDir = useDirection(step);
   const [taste, setTaste] = useState<Taste>({ brands: [], makes: [] });
   const [makeQuery, setMakeQuery] = useState("");
   const [viewing, setViewing] = useState<Viewing | null>(null);
@@ -444,7 +446,7 @@ export function WelcomeWizard({ onDone }: { onDone: () => void }) {
                     current || done ? "bg-primary text-primary-foreground" : "bg-muted"
                   }`}
                 >
-                  {done ? <Check className="size-3.5" /> : i + 1}
+                  <MorphIcon on={done} off={i + 1} onIcon={<Check className="size-3.5" />} />
                 </span>
                 <span className="truncate font-medium max-sm:sr-only">{s.label}</span>
               </button>
@@ -453,324 +455,336 @@ export function WelcomeWizard({ onDone }: { onDone: () => void }) {
         })}
       </ol>
 
-      {step === 0 && (
-        <div className="card-elevated space-y-3 p-5">
-          <div>
-            <h2 className="text-display text-lg font-semibold">What do you use VIIV for?</h2>
-            <p className="text-xs text-muted-foreground">
-              Pick all that apply. The next steps and your car pages show only those details. You
-              can change it any time in Settings.
-            </p>
-          </div>
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            {USE_CASES.map((u) => {
-              const on = uses(useCases, u.key);
-              return (
-                <button
-                  key={u.key}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => {
-                    const now = useCases ?? USE_CASES.map((x) => x.key);
-                    setUseCases(on ? now.filter((k) => k !== u.key) : [...now, u.key]);
-                  }}
-                  className={cn(
-                    "card-elevated flex items-center gap-3 p-3 text-left transition-colors !rounded-2xl",
-                    on && "!border-primary/70 bg-primary/10",
-                  )}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium">{u.label}</span>
-                    <span className="block text-xs text-muted-foreground">{u.hint}</span>
-                  </span>
-                  <span
+      {/* Each step comes in from the side it is on: Next from the right, Back from the left. */}
+      <div key={step} data-slide={stepDir} className="space-y-5">
+        {step === 0 && (
+          <div className="card-elevated space-y-3 p-5">
+            <div>
+              <h2 className="text-display text-lg font-semibold">What do you use VIIV for?</h2>
+              <p className="text-xs text-muted-foreground">
+                Pick all that apply. The next steps and your car pages show only those details. You
+                can change it any time in Settings.
+              </p>
+            </div>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {USE_CASES.map((u) => {
+                const on = uses(useCases, u.key);
+                return (
+                  <button
+                    key={u.key}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      const now = useCases ?? USE_CASES.map((x) => x.key);
+                      setUseCases(on ? now.filter((k) => k !== u.key) : [...now, u.key]);
+                    }}
                     className={cn(
-                      "grid size-5 shrink-0 place-items-center rounded-full border",
-                      on ? "border-primary bg-primary text-primary-foreground" : "border-border",
+                      "card-elevated flex items-center gap-3 p-3 text-left transition-colors !rounded-2xl",
+                      on && "!border-primary/70 bg-primary/10",
                     )}
                   >
-                    {on && <Check className="size-3.5" />}
-                  </span>
-                </button>
-              );
-            })}
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium">{u.label}</span>
+                      <span className="block text-xs text-muted-foreground">{u.hint}</span>
+                    </span>
+                    <span
+                      className={cn(
+                        "grid size-5 shrink-0 place-items-center rounded-full border",
+                        on ? "border-primary bg-primary text-primary-foreground" : "border-border",
+                      )}
+                    >
+                      {on && <Check className="size-3.5" />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {step === 1 && (
-        <div className="card-elevated space-y-6 p-5">
-          <section>
-            <h2 className="text-display text-lg font-semibold">Favourite brands</h2>
-            <p className="mb-3 text-xs text-muted-foreground">
-              Pick as many as you like. The next step shows cars from them.
-            </p>
-            <BrandLogos options={brandOptions} picked={taste.brands} onToggle={toggle("brands")} />
-          </section>
-
-          <section>
-            <h2 className="text-display text-lg font-semibold">Favourite makes</h2>
-            <p className="mb-3 text-xs text-muted-foreground">
-              {taste.brands.length > 0
-                ? "The makes these brands produce most. Search for any other."
-                : "Porsche, Nissan, Ford… Search for any other."}
-            </p>
-            <div className="relative mb-3 max-w-xs">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={makeQuery}
-                onChange={(e) => setMakeQuery(e.target.value)}
-                placeholder="Search makes"
-                className="pl-8"
-                aria-label="Search makes"
-              />
-            </div>
-            {makeOptions.length > 0 ? (
-              <Chips options={makeOptions} picked={taste.makes} onToggle={toggle("makes")} />
-            ) : (
-              <p className="text-sm text-muted-foreground">No make matches “{makeQuery}”.</p>
-            )}
-          </section>
-        </div>
-      )}
-
-      {step === carsStep && (
-        <div className="space-y-4">
-          {sorry ? (
-            <div className="card-elevated p-5">
-              <h2 className="text-display text-lg font-semibold">
-                Sorry — we couldn&rsquo;t find a car you own
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                None of those sets had one of yours. Add your first car another way:
+        {step === 1 && (
+          <div className="card-elevated space-y-6 p-5">
+            <section>
+              <h2 className="text-display text-lg font-semibold">Favourite brands</h2>
+              <p className="mb-3 text-xs text-muted-foreground">
+                Pick as many as you like. The next step shows cars from them.
               </p>
-              <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                <Button className="gap-2" onClick={() => setScanOpen(true)}>
-                  <ScanLine className="size-4" />
-                  Scan to add
-                </Button>
-                <Button variant="outline" className="gap-2" onClick={() => setAddOpen(true)}>
-                  <Plus className="size-4" />
-                  Add a car manually
-                </Button>
-                <Button variant="outline" className="gap-2" asChild>
-                  <Link to="/catalog">
-                    <Compass className="size-4" />
-                    Add from the catalogue
-                  </Link>
-                </Button>
-              </div>
-              <Button
-                variant="link"
-                className="mt-2 h-auto px-0 text-xs"
-                onClick={() => setMisses(0)}
-              >
-                Show me more cars instead
-              </Button>
-            </div>
-          ) : (
-            <section className="card-elevated overflow-hidden">
-              <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border p-4">
-                <div className="min-w-0">
-                  <h2 className="text-display text-lg font-semibold">Which of these do you own?</h2>
-                  <p className="text-xs text-muted-foreground">
-                    Tap every one you have. Find {GOAL} to fill your first shelf.
-                  </p>
-                </div>
-                <div className="text-right">
-                  <div className="text-display text-lg font-semibold tabular-nums">
-                    {Math.min(total, GOAL)}/{GOAL}
-                  </div>
-                  <div className="mt-1 h-1.5 w-28 overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="h-full rounded-full bg-primary transition-all"
-                      style={{ width: `${Math.min(100, (total / GOAL) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
+              <BrandLogos
+                options={brandOptions}
+                picked={taste.brands}
+                onToggle={toggle("brands")}
+              />
+            </section>
 
-              <div className="grid grid-cols-3 gap-2 p-2.5 sm:grid-cols-4 lg:grid-cols-6">
-                {shown.map((c) => {
-                  const on = ticked.has(c.car_id);
-                  const have = owned.has(c.car_id.trim().toUpperCase());
-                  return (
-                    <div key={c.car_id} className="relative">
-                      <CompactCarCard
-                        car={catalogCarToDiecast(c)}
-                        onOpen={() => !have && tick(c.car_id)}
-                        hideStatus
-                        className={cn(
-                          "w-full transition-all",
-                          (on || have) && "ring-2 ring-primary",
-                          have && "opacity-60",
-                        )}
+            <section>
+              <h2 className="text-display text-lg font-semibold">Favourite makes</h2>
+              <p className="mb-3 text-xs text-muted-foreground">
+                {taste.brands.length > 0
+                  ? "The makes these brands produce most. Search for any other."
+                  : "Porsche, Nissan, Ford… Search for any other."}
+              </p>
+              <div className="relative mb-3 max-w-xs">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={makeQuery}
+                  onChange={(e) => setMakeQuery(e.target.value)}
+                  placeholder="Search makes"
+                  className="pl-8"
+                  aria-label="Search makes"
+                />
+              </div>
+              {makeOptions.length > 0 ? (
+                <Chips options={makeOptions} picked={taste.makes} onToggle={toggle("makes")} />
+              ) : (
+                <p className="text-sm text-muted-foreground">No make matches “{makeQuery}”.</p>
+              )}
+            </section>
+          </div>
+        )}
+
+        {step === carsStep && (
+          <div className="space-y-4">
+            {sorry ? (
+              <div className="card-elevated p-5">
+                <h2 className="text-display text-lg font-semibold">
+                  Sorry — we couldn&rsquo;t find a car you own
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  None of those sets had one of yours. Add your first car another way:
+                </p>
+                <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                  <Button className="gap-2" onClick={() => setScanOpen(true)}>
+                    <ScanLine className="size-4" />
+                    Scan to add
+                  </Button>
+                  <Button variant="outline" className="gap-2" onClick={() => setAddOpen(true)}>
+                    <Plus className="size-4" />
+                    Add a car manually
+                  </Button>
+                  <Button variant="outline" className="gap-2" asChild>
+                    <Link to="/catalog">
+                      <Compass className="size-4" />
+                      Add from the catalogue
+                    </Link>
+                  </Button>
+                </div>
+                <Button
+                  variant="link"
+                  className="mt-2 h-auto px-0 text-xs"
+                  onClick={() => setMisses(0)}
+                >
+                  Show me more cars instead
+                </Button>
+              </div>
+            ) : (
+              <section className="card-elevated overflow-hidden">
+                <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border p-4">
+                  <div className="min-w-0">
+                    <h2 className="text-display text-lg font-semibold">
+                      Which of these do you own?
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Tap every one you have. Find {GOAL} to fill your first shelf.
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-display text-lg font-semibold tabular-nums">
+                      {Math.min(total, GOAL)}/{GOAL}
+                    </div>
+                    <div className="mt-1 h-1.5 w-28 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-primary transition-all"
+                        style={{ width: `${Math.min(100, (total / GOAL) * 100)}%` }}
                       />
-                      {(on || have) && (
-                        <span className="pointer-events-none absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-primary text-primary-foreground shadow">
-                          <Check className="size-3.5" />
-                        </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 p-2.5 sm:grid-cols-4 lg:grid-cols-6">
+                  {shown.map((c) => {
+                    const on = ticked.has(c.car_id);
+                    const have = owned.has(c.car_id.trim().toUpperCase());
+                    return (
+                      <div key={c.car_id} className="relative">
+                        <CompactCarCard
+                          car={catalogCarToDiecast(c)}
+                          onOpen={() => !have && tick(c.car_id)}
+                          hideStatus
+                          className={cn(
+                            "w-full transition-all",
+                            (on || have) && "ring-2 ring-primary",
+                            have && "opacity-60",
+                          )}
+                        />
+                        {(on || have) && (
+                          <span className="pointer-events-none absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-primary text-primary-foreground shadow">
+                            <Check className="size-3.5" />
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {ticked.size > 0 && (showSeller || showPurchase || showTracking) && (
+                  <div className="space-y-2 border-t border-border p-3">
+                    <p className="text-xs text-muted-foreground">
+                      Details for the {ticked.size} you ticked (optional, you can edit each car
+                      later)
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      {showSeller && (
+                        <Input
+                          aria-label="Seller"
+                          placeholder="Seller"
+                          value={extra.seller}
+                          onChange={(e) => setExtra({ ...extra, seller: e.target.value })}
+                        />
+                      )}
+                      {showPurchase && (
+                        <Input
+                          aria-label="Price paid per car"
+                          placeholder="Price paid per car (₹)"
+                          inputMode="decimal"
+                          value={extra.price}
+                          onChange={(e) =>
+                            setExtra({ ...extra, price: e.target.value.replace(/[^\d.]/g, "") })
+                          }
+                        />
+                      )}
+                      {showTracking && (
+                        <select
+                          aria-label="Status"
+                          value={extra.status}
+                          onChange={(e) => setExtra({ ...extra, status: e.target.value })}
+                          className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+                        >
+                          <option value="In Hand">In hand</option>
+                          <option value="PO">Pre-ordered</option>
+                        </select>
                       )}
                     </div>
-                  );
-                })}
-              </div>
-
-              {ticked.size > 0 && (showSeller || showPurchase || showTracking) && (
-                <div className="space-y-2 border-t border-border p-3">
-                  <p className="text-xs text-muted-foreground">
-                    Details for the {ticked.size} you ticked (optional, you can edit each car later)
-                  </p>
-                  <div className="grid gap-2 sm:grid-cols-3">
-                    {showSeller && (
-                      <Input
-                        aria-label="Seller"
-                        placeholder="Seller"
-                        value={extra.seller}
-                        onChange={(e) => setExtra({ ...extra, seller: e.target.value })}
-                      />
-                    )}
-                    {showPurchase && (
-                      <Input
-                        aria-label="Price paid per car"
-                        placeholder="Price paid per car (₹)"
-                        inputMode="decimal"
-                        value={extra.price}
-                        onChange={(e) =>
-                          setExtra({ ...extra, price: e.target.value.replace(/[^\d.]/g, "") })
-                        }
-                      />
-                    )}
-                    {showTracking && (
-                      <select
-                        aria-label="Status"
-                        value={extra.status}
-                        onChange={(e) => setExtra({ ...extra, status: e.target.value })}
-                        className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
-                      >
-                        <option value="In Hand">In hand</option>
-                        <option value="PO">Pre-ordered</option>
-                      </select>
-                    )}
                   </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-3">
+                  <Button variant="outline" className="gap-2" onClick={nextSet}>
+                    <RefreshCw className="size-4" />
+                    {shown.some((c) => ticked.has(c.car_id))
+                      ? "Show another set"
+                      : "None of these — show another set"}
+                  </Button>
+                  <Button
+                    className="gap-2"
+                    disabled={ticked.size === 0 || saving}
+                    onClick={saveTicked}
+                  >
+                    {saving ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Plus className="size-4" />
+                    )}
+                    {ticked.size
+                      ? `Add ${ticked.size} car${ticked.size === 1 ? "" : "s"}`
+                      : "Add to my collection"}
+                  </Button>
                 </div>
-              )}
+              </section>
+            )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-3">
-                <Button variant="outline" className="gap-2" onClick={nextSet}>
-                  <RefreshCw className="size-4" />
-                  {shown.some((c) => ticked.has(c.car_id))
-                    ? "Show another set"
-                    : "None of these — show another set"}
-                </Button>
-                <Button
-                  className="gap-2"
-                  disabled={ticked.size === 0 || saving}
-                  onClick={saveTicked}
-                >
-                  {saving ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <Plus className="size-4" />
-                  )}
-                  {ticked.size
-                    ? `Add ${ticked.size} car${ticked.size === 1 ? "" : "s"}`
-                    : "Add to my collection"}
-                </Button>
-              </div>
-            </section>
-          )}
-
-          {cars.length > 0 && (
-            <Shelf
-              title="On your shelf"
-              hint={`${cars.length} car${cars.length === 1 ? "" : "s"} added so far`}
-              icon={<Check className="size-4 text-emerald-500" />}
-            >
-              {cars.map((c, i) => (
-                <CompactCarCard
-                  key={c.id + i}
-                  car={c}
-                  onOpen={() => openDrawer(c)}
-                  hideStatus
-                  className="w-36 shrink-0 snap-start sm:w-40"
-                />
-              ))}
-            </Shelf>
-          )}
-
-          {!sorry && (
-            <p className="text-center text-xs text-muted-foreground">
-              Can&rsquo;t see yours?{" "}
-              <button type="button" className="underline" onClick={() => setScanOpen(true)}>
-                Scan it
-              </button>
-              ,{" "}
-              <button type="button" className="underline" onClick={() => setAddOpen(true)}>
-                add it by hand
-              </button>{" "}
-              or{" "}
-              <button type="button" className="underline" onClick={() => setUploadOpen(true)}>
-                import a spreadsheet
-              </button>
-              .
-            </p>
-          )}
-        </div>
-      )}
-
-      {step === 3 && (
-        <div className="space-y-4">
-          <Shelf
-            title="New pre-orders"
-            hint="The newest castings other collectors have pre-ordered"
-            icon={<ShoppingBag className="size-4 text-accent" />}
-          >
-            {preordersLoading ? (
-              <p className="p-3 text-sm text-muted-foreground">Loading…</p>
-            ) : preorders.length === 0 ? (
-              <p className="p-3 text-sm text-muted-foreground">
-                Nothing new has been pre-ordered this week.
-              </p>
-            ) : (
-              preorders.map((p, i) => {
-                const added = parseDMY(p.lastOrdered);
-                return (
+            {cars.length > 0 && (
+              <Shelf
+                title="On your shelf"
+                hint={`${cars.length} car${cars.length === 1 ? "" : "s"} added so far`}
+                icon={<Check className="size-4 text-emerald-500" />}
+              >
+                {cars.map((c, i) => (
                   <CompactCarCard
-                    key={`${p.make}-${p.model}-${p.colour}-${i}`}
-                    car={{ ...makeBlankCar(), ...p, spent: p.mrp } as unknown as Diecast}
-                    onOpen={() => viewPreorder(p)}
-                    caption={added ? daysAgo(added) : undefined}
+                    key={c.id + i}
+                    car={c}
+                    onOpen={() => openDrawer(c)}
                     hideStatus
                     className="w-36 shrink-0 snap-start sm:w-40"
                   />
-                );
-              })
+                ))}
+              </Shelf>
             )}
-          </Shelf>
 
-          <Shelf
-            title="Added to the catalogue"
-            hint="The latest castings anyone has filed"
-            icon={<Sparkles className="size-4 text-accent" />}
-          >
-            {freshCastings.length === 0 ? (
-              <p className="p-3 text-sm text-muted-foreground">Nothing new in the catalogue yet.</p>
-            ) : (
-              freshCastings.map((c) => (
-                <CompactCarCard
-                  key={c.car_id}
-                  car={catalogCarToDiecast(c)}
-                  onOpen={() => viewCatalogue(c, c.release_status === "Pre Order")}
-                  caption={c.created_at ? daysAgo(new Date(c.created_at)) : undefined}
-                  hideStatus
-                  className="w-36 shrink-0 snap-start sm:w-40"
-                />
-              ))
+            {!sorry && (
+              <p className="text-center text-xs text-muted-foreground">
+                Can&rsquo;t see yours?{" "}
+                <button type="button" className="underline" onClick={() => setScanOpen(true)}>
+                  Scan it
+                </button>
+                ,{" "}
+                <button type="button" className="underline" onClick={() => setAddOpen(true)}>
+                  add it by hand
+                </button>{" "}
+                or{" "}
+                <button type="button" className="underline" onClick={() => setUploadOpen(true)}>
+                  import a spreadsheet
+                </button>
+                .
+              </p>
             )}
-          </Shelf>
-        </div>
-      )}
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="space-y-4">
+            <Shelf
+              title="New pre-orders"
+              hint="The newest castings other collectors have pre-ordered"
+              icon={<ShoppingBag className="size-4 text-accent" />}
+            >
+              {preordersLoading ? (
+                <p className="p-3 text-sm text-muted-foreground">Loading…</p>
+              ) : preorders.length === 0 ? (
+                <p className="p-3 text-sm text-muted-foreground">
+                  Nothing new has been pre-ordered this week.
+                </p>
+              ) : (
+                preorders.map((p, i) => {
+                  const added = parseDMY(p.lastOrdered);
+                  return (
+                    <CompactCarCard
+                      key={`${p.make}-${p.model}-${p.colour}-${i}`}
+                      car={{ ...makeBlankCar(), ...p, spent: p.mrp } as unknown as Diecast}
+                      onOpen={() => viewPreorder(p)}
+                      caption={added ? daysAgo(added) : undefined}
+                      hideStatus
+                      className="w-36 shrink-0 snap-start sm:w-40"
+                    />
+                  );
+                })
+              )}
+            </Shelf>
+
+            <Shelf
+              title="Added to the catalogue"
+              hint="The latest castings anyone has filed"
+              icon={<Sparkles className="size-4 text-accent" />}
+            >
+              {freshCastings.length === 0 ? (
+                <p className="p-3 text-sm text-muted-foreground">
+                  Nothing new in the catalogue yet.
+                </p>
+              ) : (
+                freshCastings.map((c) => (
+                  <CompactCarCard
+                    key={c.car_id}
+                    car={catalogCarToDiecast(c)}
+                    onOpen={() => viewCatalogue(c, c.release_status === "Pre Order")}
+                    caption={c.created_at ? daysAgo(new Date(c.created_at)) : undefined}
+                    hideStatus
+                    className="w-36 shrink-0 snap-start sm:w-40"
+                  />
+                ))
+              )}
+            </Shelf>
+          </div>
+        )}
+      </div>
 
       <div className="flex items-center justify-between gap-2 pt-1">
         {step > 0 ? (

@@ -1,4 +1,6 @@
-import { Copy, ExternalLink } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Copy, ExternalLink } from "lucide-react";
+import { MorphIcon } from "@/components/motion";
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
@@ -29,6 +31,13 @@ export function TrackingLink({
   const id = (trackingId || "").trim();
   const name = (partner || "").trim();
   const page = trackingPageFor(name, id);
+  // The copy icon turns into a tick for a moment once the ID is on the clipboard.
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = window.setTimeout(() => setCopied(false), 1600);
+    return () => window.clearTimeout(t);
+  }, [copied]);
   if (!page) return null;
 
   const go = () => {
@@ -37,9 +46,10 @@ export function TrackingLink({
     window.open(page, "_blank", "noopener,noreferrer");
     void navigator.clipboard
       ?.writeText(id)
-      .then(() =>
-        toast.success("Tracking ID copied", { description: `${id} · paste into ${name}` }),
-      )
+      .then(() => {
+        setCopied(true);
+        toast.success("Tracking ID copied", { description: `${id} · paste into ${name}` });
+      })
       .catch(() => toast.info("Opened the tracking page", { description: `Tracking ID: ${id}` }));
   };
 
@@ -79,7 +89,11 @@ export function TrackingLink({
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1">
-        <Copy className="size-3.5" />
+        <MorphIcon
+          on={copied}
+          off={<Copy className="size-3.5" />}
+          onIcon={<Check className="size-3.5" />}
+        />
         <ExternalLink className="size-3.5" />
       </span>
     </button>

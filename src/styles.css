@@ -435,7 +435,7 @@
 @utility card-elevated {
   /* Liquid glass: a translucent pane that blurs and tints whatever is behind
      it, a bright specular edge along the top, and a deeper radius. */
-  background: linear-gradient(160deg, oklch(1 0 0 / 0.35), oklch(1 0 0 / 0.15));
+  background: var(--spot, none), linear-gradient(160deg, oklch(1 0 0 / 0.35), oklch(1 0 0 / 0.15));
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
   border: 1px solid oklch(1 0 0 / 0.6);
@@ -576,12 +576,9 @@ html.dark .glass-btn:hover {
    it is lit from the top left, picks up the colour of what is behind it and the accent, and is
    frosted enough to keep its words readable. A flat milky white over it is not glass. */
 .card-elevated.glass-pane {
-  background: linear-gradient(
-    150deg,
-    oklch(1 0 0 / 0.8),
-    oklch(1 0 0 / 0.62) 55%,
-    oklch(1 0 0 / 0.62)
-  );
+  background:
+    var(--spot, none),
+    linear-gradient(150deg, oklch(1 0 0 / 0.8), oklch(1 0 0 / 0.62) 55%, oklch(1 0 0 / 0.62));
   -webkit-backdrop-filter: blur(64px) saturate(2) brightness(1.06);
   backdrop-filter: blur(64px) saturate(2) brightness(1.06);
   border: 1px solid oklch(1 0 0 / 0.7);
@@ -591,12 +588,9 @@ html.dark .glass-btn:hover {
     0 24px 48px -20px oklch(0.3 0.05 60 / 0.32);
 }
 html.dark .card-elevated.glass-pane {
-  background: linear-gradient(
-    150deg,
-    oklch(1 0 0 / 0.16),
-    oklch(1 0 0 / 0.05) 55%,
-    oklch(1 0 0 / 0.05)
-  );
+  background:
+    var(--spot, none),
+    linear-gradient(150deg, oklch(1 0 0 / 0.16), oklch(1 0 0 / 0.05) 55%, oklch(1 0 0 / 0.05));
   border: 1px solid oklch(1 0 0 / 0.14);
   box-shadow:
     0 1px 0 oklch(1 0 0 / 0.22) inset,
@@ -605,7 +599,7 @@ html.dark .card-elevated.glass-pane {
 html.dark .card-elevated {
   /* Neutral glass. Colour on a card has to have a source (a glow behind it, a lit button on it);
      a tint with nothing behind it is colour from nowhere. */
-  background: linear-gradient(160deg, oklch(1 0 0 / 0.05), oklch(1 0 0 / 0.02));
+  background: var(--spot, none), linear-gradient(160deg, oklch(1 0 0 / 0.05), oklch(1 0 0 / 0.02));
   /* The stroke is kept quiet. */
   border: 1px solid oklch(1 0 0 / 0.07);
   box-shadow: 0 18px 40px -18px oklch(0 0 0 / 0.7);
@@ -1233,4 +1227,145 @@ html .facts-frame .card-elevated {
   box-shadow: none !important;
   border: 0 !important;
   border-radius: 0 !important;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Microinteractions. src/components/motion.tsx does the moving; these are the looks. The
+   reduced-motion rule further up already stills every transition and animation here.
+   --------------------------------------------------------------------------------------------- */
+:root {
+  /* A spring as an easing: a quick rise, about 4% past the mark, and a settle. */
+  --ease-spring: linear(
+    0,
+    0.042,
+    0.143,
+    0.274,
+    0.414,
+    0.549,
+    0.67,
+    0.773,
+    0.856,
+    0.921,
+    0.968,
+    1.001,
+    1.021,
+    1.033,
+    1.038,
+    1.038,
+    1.035,
+    1.031,
+    1.025,
+    1.02,
+    1.015,
+    1.011,
+    1.007,
+    1.004,
+    1
+  );
+}
+
+/* The light under the cursor on a card: the theme colour on light glass, a white sheen on dark. */
+html .card-elevated[data-spot] {
+  --spot: radial-gradient(
+    22rem circle at var(--mx) var(--my),
+    color-mix(in oklab, var(--primary) 9%, transparent),
+    transparent 70%
+  );
+}
+html.dark .card-elevated[data-spot] {
+  --spot: radial-gradient(
+    22rem circle at var(--mx) var(--my),
+    oklch(1 0 0 / 0.06),
+    transparent 70%
+  );
+}
+
+/* Two icons in one place, one turning into the other: it spins and blurs out as the other comes in. */
+.morph-icon {
+  display: inline-grid;
+  place-items: center;
+}
+.morph-icon > * {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  transition:
+    opacity 0.2s ease,
+    filter 0.2s ease,
+    scale 0.4s var(--ease-spring),
+    rotate 0.4s var(--ease-spring);
+}
+.morph-icon > :last-child,
+.morph-icon[data-on] > :first-child {
+  opacity: 0;
+  filter: blur(3px);
+  scale: 0.4;
+  rotate: -60deg;
+}
+.morph-icon[data-on] > :first-child {
+  rotate: 60deg;
+}
+.morph-icon[data-on] > :last-child {
+  opacity: 1;
+  filter: none;
+  scale: 1;
+  rotate: 0deg;
+}
+
+/* An icon button whose label opens out of it on hover or focus. The negative margin takes back the
+   button's gap while the label is shut, so the icon sits centred. */
+.reveal-label {
+  display: grid;
+  grid-template-columns: 0fr;
+  margin-left: -0.375rem;
+  opacity: 0;
+  transition:
+    grid-template-columns 0.4s var(--ease-spring),
+    margin 0.4s var(--ease-spring),
+    opacity 0.2s ease;
+}
+.reveal-label > * {
+  overflow: hidden;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  :hover > .reveal-label {
+    grid-template-columns: 1fr;
+    margin-left: 0;
+    opacity: 1;
+  }
+}
+:focus-visible > .reveal-label {
+  grid-template-columns: 1fr;
+  margin-left: 0;
+  opacity: 1;
+}
+
+/* Opens to its content's height from nothing, and back. */
+.expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.expand[data-open] {
+  grid-template-rows: 1fr;
+}
+.expand > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* A step or tab comes in from the side it was travelling toward: forward from the right, back from
+   the left. */
+[data-slide] {
+  animation: slide-in 0.45s var(--ease-spring) backwards;
+}
+[data-slide="-1"] {
+  --slide-from: -1.5rem;
+}
+@keyframes slide-in {
+  from {
+    translate: var(--slide-from, 1.5rem) 0;
+    opacity: 0;
+  }
 }
