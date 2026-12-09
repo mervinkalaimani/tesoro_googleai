@@ -191,12 +191,14 @@ function getBaseIndex(): CodeIndex {
 export function setCatalogCodes(rows: CatalogCodeRow[]) {
   tableCodes = rows;
   baseIndex = null;
+  resolved = new WeakMap();
 }
 
 /** The catalogue as last loaded or saved. */
 export function setCatalogIdEntries(entries: CatalogIdEntry[]) {
   catalogEntries = entries;
   baseIndex = null;
+  resolved = new WeakMap();
 }
 
 /** An ID just given to a car, so the next one cannot claim the same codes. */
@@ -408,6 +410,31 @@ export function catalogIdFor(car: Diecast | CarIdFields, existingCars: Diecast[]
       .filter((c) => isCatalogCarId(c.catalogId))
       .map((c) => ({ id: c.catalogId as string, car: c })),
   );
+}
+
+/** Cars with their catalogue ID worked out, until the catalogue changes. */
+let resolved = new WeakMap<object, object>();
+
+/**
+ * The car with its catalogue ID worked out, for matching it against catalogue entries.
+ *
+ * `isCarMatchingCatalog` works out the ID of a car that has none, and that reads the whole
+ * catalogue: once for every entry it is compared with, so one car against the catalogue was two
+ * seconds, and every car against it far longer. A car given this has the ID already, and the
+ * matcher takes it as it is. Only for matching: never save the copy, it is not the car.
+ */
+export function withCatalogId<T extends { catalogId?: string | null }>(car: T): T {
+  if (car.catalogId && !isPlaceholderId(car.catalogId)) return car;
+  let out = resolved.get(car) as T | undefined;
+  if (!out) {
+    try {
+      out = { ...car, catalogId: catalogIdFor(car as unknown as Diecast) };
+    } catch {
+      out = car;
+    }
+    resolved.set(car, out);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------

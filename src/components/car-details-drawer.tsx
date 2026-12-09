@@ -37,7 +37,7 @@ import { useApp } from "@/lib/store";
 import { uses } from "@/lib/use-cases";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { growFromPress, shrinkToPress } from "@/components/motion";
-import { catalogIdFor } from "@/lib/car-id";
+import { withCatalogId } from "@/lib/car-id";
 import type { Diecast } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { BlisterTile, CarOverlay } from "@/components/blister-tile";
@@ -878,7 +878,7 @@ function CarPopupContent({
         !mine.some(
           (c) =>
             (c.catalogId && m.ids.some((id) => id.toUpperCase() === c.catalogId!.toUpperCase())) ||
-            isCarMatchingCatalog(c, m.car),
+            isCarMatchingCatalog(withCatalogId(c), m.car),
         ),
     );
     return missing.length ? { heading: set.label, entries: missing.map((m) => m.car) } : null;
@@ -1354,9 +1354,8 @@ function DesktopShell({
 /**
  * The catalogue entry a car is: by its catalogue ID, else the first that matches it.
  *
- * The car's catalogue ID is worked out once here. Left to the matcher, it was
- * worked out again for every entry, and each time read the whole catalogue —
- * two seconds before the car's page could open.
+ * The car's catalogue ID is worked out once (`withCatalogId`), not by the
+ * matcher for every entry — two seconds before the car's page could open.
  */
 function findCatalogMatch(car: Diecast, catalog: CatalogCar[]): CatalogCar | undefined {
   const id = (car.catalogId || "").trim().toUpperCase();
@@ -1364,12 +1363,7 @@ function findCatalogMatch(car: Diecast, catalog: CatalogCar[]): CatalogCar | und
     const byId = catalog.find((c) => (c.car_id || "").trim().toUpperCase() === id);
     if (byId) return byId;
   }
-  let resolved = car;
-  try {
-    resolved = { ...car, catalogId: catalogIdFor(car) };
-  } catch {
-    // No ID can be minted for it; the matcher tries, and fails, per entry as before.
-  }
+  const resolved = withCatalogId(car);
   return catalog.find((c) => isCarMatchingCatalog(resolved, c));
 }
 
@@ -3288,12 +3282,18 @@ function CatalogDetailsContent({
 
   const matchingUserCar = useMemo(() => {
     if (!catalogCar) return null;
-    return mine.find((c) => !isIso(c.status) && isCarMatchingCatalog(c, catalogCar)) || null;
+    return (
+      mine.find((c) => !isIso(c.status) && isCarMatchingCatalog(withCatalogId(c), catalogCar)) ||
+      null
+    );
   }, [mine, catalogCar]);
 
   const matchingIsoCar = useMemo(() => {
     if (!catalogCar) return null;
-    return mine.find((c) => isIso(c.status) && isCarMatchingCatalog(c, catalogCar)) || null;
+    return (
+      mine.find((c) => isIso(c.status) && isCarMatchingCatalog(withCatalogId(c), catalogCar)) ||
+      null
+    );
   }, [mine, catalogCar]);
 
   const isActuallyOwned = owned || Boolean(matchingUserCar);
@@ -3429,7 +3429,9 @@ function CatalogDetailsContent({
         (c) =>
           !isIso(c.status) &&
           pool.some(
-            (e) => (e.assortment || "").trim().toLowerCase() === box && isCarMatchingCatalog(c, e),
+            (e) =>
+              (e.assortment || "").trim().toLowerCase() === box &&
+              isCarMatchingCatalog(withCatalogId(c), e),
           ),
       ) ?? matchingUserCar;
     if (!copy || !drawer) return;
@@ -3488,7 +3490,7 @@ function CatalogDetailsContent({
     for (const c of mine) {
       const ship = (c.shippingId || "").trim();
       if (!ship || isIso(c.status)) continue;
-      if (!pool.some((entry) => isCarMatchingCatalog(c, entry))) continue;
+      if (!pool.some((entry) => isCarMatchingCatalog(withCatalogId(c), entry))) continue;
       out[(c.assortment || "").trim().toLowerCase()] = ship;
     }
     return out;

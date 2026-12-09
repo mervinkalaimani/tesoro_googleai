@@ -3,6 +3,7 @@ import { authHeader } from "@/lib/api-auth";
 import type { CatalogCar } from "@/lib/catalog";
 import type { Diecast } from "@/lib/types";
 import { isCarMatchingCatalog } from "@/lib/catalog";
+import { withCatalogId } from "@/lib/car-id";
 import { isPreOrder } from "@/lib/status-order";
 
 export const CATALOG_SYNC_EVENT = "tesoro:catalog-car-updated";
@@ -138,7 +139,7 @@ export function isCarInstanceOfCatalog(car: Diecast, cat: CatalogCar): boolean {
     if ((car.catalogId || "").trim().toUpperCase() === cleanCatId) return true;
     if ((car.id || "").trim().toUpperCase() === cleanCatId) return true;
   }
-  return isCarMatchingCatalog(car, cat);
+  return isCarMatchingCatalog(withCatalogId(car), cat);
 }
 
 export interface SyncCatalogOptions {

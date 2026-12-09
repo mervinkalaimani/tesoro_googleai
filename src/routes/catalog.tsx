@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { withCatalogId } from "@/lib/car-id";
 import { useCatalog } from "@/lib/catalog-store";
 import { useCars } from "@/lib/cars-store";
 import { useApp } from "@/lib/store";
@@ -477,7 +478,7 @@ function CatalogPage() {
       if (isCarIso) {
         isoKeys.add(catalogueKey(c));
         if (id && known.has(id)) isoSet.add(id);
-        else unresolvedIso.push(c);
+        else unresolvedIso.push(withCatalogId(c));
       } else {
         ownedKeys.add(catalogueKey(c));
         if (isPoStatus(c.status)) {
@@ -485,7 +486,7 @@ function CatalogPage() {
           if (id && known.has(id)) poSet.add(id);
         }
         if (id && known.has(id)) ownedSet.add(id);
-        else unresolvedOwned.push(c);
+        else unresolvedOwned.push(withCatalogId(c));
       }
     }
 

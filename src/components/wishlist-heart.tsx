@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { isCarMatchingCatalog, type CatalogCar } from "@/lib/catalog";
+import { withCatalogId } from "@/lib/car-id";
 import { useCars, useCarsActions } from "@/lib/cars-store";
 import { useAddToIso } from "@/lib/quick-iso";
 import { isIso } from "@/lib/status";
@@ -34,7 +35,8 @@ export function HeartBurst() {
 export function useWishFor(entry: CatalogCar) {
   const cars = useCars();
   return useMemo(
-    () => cars.find((c) => isIso(c.status) && isCarMatchingCatalog(c, entry)) ?? null,
+    () =>
+      cars.find((c) => isIso(c.status) && isCarMatchingCatalog(withCatalogId(c), entry)) ?? null,
     [cars, entry],
   );
 }
@@ -68,7 +70,7 @@ export function WishlistHeart({
   const on = Boolean(wish);
   // A car you already own is not one to look for.
   const owned = useMemo(
-    () => cars.some((c) => !isIso(c.status) && isCarMatchingCatalog(c, entry)),
+    () => cars.some((c) => !isIso(c.status) && isCarMatchingCatalog(withCatalogId(c), entry)),
     [cars, entry],
   );
   if (owned && !on) return null;

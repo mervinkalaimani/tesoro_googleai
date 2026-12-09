@@ -85,7 +85,7 @@ import {
   type CatalogCar,
 } from "@/lib/catalog";
 import { recentReleases, releasedLabel } from "@/lib/released";
-import { catalogIdFor } from "@/lib/car-id";
+import { catalogIdFor, withCatalogId } from "@/lib/car-id";
 import { ownedNotes } from "@/lib/pending";
 
 export const Route = createFileRoute("/")({
@@ -1077,7 +1077,8 @@ function RecentPreorders({ cars, loading }: { cars: RecentPreorder[]; loading: b
       if (matched) return matched;
 
       const dummy = { ...p, id: rawId || "temp", spent: p.mrp || 0 } as unknown as Diecast;
-      return catalog.find((cat) => isCarMatchingCatalog(dummy, cat));
+      const resolved = withCatalogId(dummy);
+      return catalog.find((cat) => isCarMatchingCatalog(resolved, cat));
     },
     [catalog, findMatchingInCatalog, getCatalogCarById],
   );
