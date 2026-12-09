@@ -34,6 +34,16 @@ const GET: Record<MetaField, (c: CatalogCar) => string | null | undefined> = {
 
 export type MetaValue = { key: string; label: string; count: number };
 
+/** How a list of names is ordered: most castings first, or A to Z. */
+export type NameSort = "count" | "name";
+
+export const byNameSort =
+  (sort: NameSort) =>
+  <T extends { label: string; n: number }>(a: T, b: T) =>
+    sort === "name"
+      ? a.label.localeCompare(b.label, undefined, { sensitivity: "base" })
+      : b.n - a.n || a.label.localeCompare(b.label);
+
 /**
  * Every spelling of one field in the catalogue, commonest first.
  *

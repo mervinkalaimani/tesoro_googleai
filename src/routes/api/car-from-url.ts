@@ -75,7 +75,7 @@ function isPrivateHost(host: string): boolean {
   );
 }
 
-function parseUrl(raw: unknown): URL | null {
+export function parseUrl(raw: unknown): URL | null {
   if (typeof raw !== "string") return null;
   try {
     const u = new URL(/^[a-z]+:\/\//i.test(raw.trim()) ? raw.trim() : `https://${raw.trim()}`);

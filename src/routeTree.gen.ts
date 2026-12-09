@@ -38,6 +38,7 @@ import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } fr
 import { Route as ApiCarFromUrlRouteImport } from './routes/api/car-from-url'
 import { Route as ApiCarImagesRouteImport } from './routes/api/car-images'
 import { Route as ApiCatalogOwnersRouteImport } from './routes/api/catalog-owners'
+import { Route as ApiLogoImageRouteImport } from './routes/api/logo-image'
 import { Route as ApiScanCarRouteImport } from './routes/api/scan-car'
 import { Route as ApiSyncCatalogCarRouteImport } from './routes/api/sync-catalog-car'
 import { Route as ApiSyncImagesRouteImport } from './routes/api/sync-images'
@@ -215,6 +216,11 @@ const ApiCarImagesRoute = ApiCarImagesRouteImport.update({
 const ApiCatalogOwnersRoute = ApiCatalogOwnersRouteImport.update({
   id: '/api/catalog-owners',
   path: '/api/catalog-owners',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLogoImageRoute = ApiLogoImageRouteImport.update({
+  id: '/api/logo-image',
+  path: '/api/logo-image',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiScanCarRoute = ApiScanCarRouteImport.update({
@@ -404,6 +410,7 @@ export interface FileRoutesByFullPath {
   '/api/car-from-url': typeof ApiCarFromUrlRoute
   '/api/car-images': typeof ApiCarImagesRoute
   '/api/catalog-owners': typeof ApiCatalogOwnersRoute
+  '/api/logo-image': typeof ApiLogoImageRoute
   '/api/scan-car': typeof ApiScanCarRoute
   '/api/sync-catalog-car': typeof ApiSyncCatalogCarRoute
   '/api/sync-images': typeof ApiSyncImagesRoute
@@ -464,6 +471,7 @@ export interface FileRoutesByTo {
   '/api/car-from-url': typeof ApiCarFromUrlRoute
   '/api/car-images': typeof ApiCarImagesRoute
   '/api/catalog-owners': typeof ApiCatalogOwnersRoute
+  '/api/logo-image': typeof ApiLogoImageRoute
   '/api/scan-car': typeof ApiScanCarRoute
   '/api/sync-catalog-car': typeof ApiSyncCatalogCarRoute
   '/api/sync-images': typeof ApiSyncImagesRoute
@@ -527,6 +535,7 @@ export interface FileRoutesById {
   '/api/car-from-url': typeof ApiCarFromUrlRoute
   '/api/car-images': typeof ApiCarImagesRoute
   '/api/catalog-owners': typeof ApiCatalogOwnersRoute
+  '/api/logo-image': typeof ApiLogoImageRoute
   '/api/scan-car': typeof ApiScanCarRoute
   '/api/sync-catalog-car': typeof ApiSyncCatalogCarRoute
   '/api/sync-images': typeof ApiSyncImagesRoute
@@ -591,6 +600,7 @@ export interface FileRouteTypes {
     | '/api/car-from-url'
     | '/api/car-images'
     | '/api/catalog-owners'
+    | '/api/logo-image'
     | '/api/scan-car'
     | '/api/sync-catalog-car'
     | '/api/sync-images'
@@ -651,6 +661,7 @@ export interface FileRouteTypes {
     | '/api/car-from-url'
     | '/api/car-images'
     | '/api/catalog-owners'
+    | '/api/logo-image'
     | '/api/scan-car'
     | '/api/sync-catalog-car'
     | '/api/sync-images'
@@ -713,6 +724,7 @@ export interface FileRouteTypes {
     | '/api/car-from-url'
     | '/api/car-images'
     | '/api/catalog-owners'
+    | '/api/logo-image'
     | '/api/scan-car'
     | '/api/sync-catalog-car'
     | '/api/sync-images'
@@ -776,6 +788,7 @@ export interface RootRouteChildren {
   ApiCarFromUrlRoute: typeof ApiCarFromUrlRoute
   ApiCarImagesRoute: typeof ApiCarImagesRoute
   ApiCatalogOwnersRoute: typeof ApiCatalogOwnersRoute
+  ApiLogoImageRoute: typeof ApiLogoImageRoute
   ApiScanCarRoute: typeof ApiScanCarRoute
   ApiSyncCatalogCarRoute: typeof ApiSyncCatalogCarRoute
   ApiSyncImagesRoute: typeof ApiSyncImagesRoute
@@ -994,6 +1007,13 @@ declare module '@tanstack/react-router' {
       path: '/api/catalog-owners'
       fullPath: '/api/catalog-owners'
       preLoaderRoute: typeof ApiCatalogOwnersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/logo-image': {
+      id: '/api/logo-image'
+      path: '/api/logo-image'
+      fullPath: '/api/logo-image'
+      preLoaderRoute: typeof ApiLogoImageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/scan-car': {
@@ -1301,6 +1321,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCarFromUrlRoute: ApiCarFromUrlRoute,
   ApiCarImagesRoute: ApiCarImagesRoute,
   ApiCatalogOwnersRoute: ApiCatalogOwnersRoute,
+  ApiLogoImageRoute: ApiLogoImageRoute,
   ApiScanCarRoute: ApiScanCarRoute,
   ApiSyncCatalogCarRoute: ApiSyncCatalogCarRoute,
   ApiSyncImagesRoute: ApiSyncImagesRoute,

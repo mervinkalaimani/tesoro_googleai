@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { authHeader } from "@/lib/api-auth";
 
 /**
  * Photographs of cars, in Supabase Storage.
@@ -181,29 +182,63 @@ export function uploadPaymentQr(file: File): Promise<PhotoResult | PhotoError> {
   return uploadTo(AVATARS_BUCKET, file, 1024);
 }
 
-/** A brand mark: PNG or SVG, the two things a logo actually arrives as. */
 /** SVG on top of the usual three: a logo arrives as any of them. */
 export const BRAND_LOGO_ACCEPT = `${ACCEPT_ATTR},.svg,image/svg+xml`;
 
-const LOGO_EXT: Record<string, string> = {
-  "image/svg+xml": "svg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/jpeg": "jpg",
-};
+/** Every logo, brand or make, is this box: one size, so a row of them lines up. */
+export const LOGO_W = 200;
+export const LOGO_H = 72;
 
 /**
- * A brand's logo, into the same bucket as the photographs.
+ * Any logo file as a 200×72 WebP, the mark fitted inside and centred.
  *
- * Its own function rather than uploadTo, and nothing here goes through the
- * canvas. Rasterising a logo to JPEG is the one thing you must not do to it: the
- * transparency it is drawn on would come back as a white box, and normalise()
- * keeps the JPEG whenever it is the smaller file — which for a flat logo it
- * usually is. The bucket's 5 MB ceiling is the only size limit a logo needs.
+ * WebP rather than JPEG because it keeps an alpha channel: a transparent logo
+ * stays transparent, with no white box behind it. Nothing is painted under the
+ * mark, so a logo that arrived on a background keeps that background and one
+ * that did not gets none.
  */
-export async function uploadBrandLogo(file: File): Promise<PhotoResult | PhotoError> {
-  const svg = file.type === "image/svg+xml";
-  if (!svg && !isImage(file)) {
+async function toLogoWebp(file: File): Promise<Blob | PhotoError> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    // An SVG with a viewBox and no width or height can report 0×0; drawing it
+    // into the whole box then is better than drawing nothing.
+    const w = img.naturalWidth || LOGO_W;
+    const h = img.naturalHeight || LOGO_H;
+    const scale = Math.min(LOGO_W / w, LOGO_H / h);
+    const dw = w * scale;
+    const dh = h * scale;
+    const canvas = document.createElement("canvas");
+    canvas.width = LOGO_W;
+    canvas.height = LOGO_H;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return { error: "This browser cannot draw the logo." };
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, (LOGO_W - dw) / 2, (LOGO_H - dh) / 2, dw, dh);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", 0.92));
+    // Safari hands back a PNG when asked for WebP; every logo is one format.
+    if (!blob || blob.type !== "image/webp") {
+      return { error: "This browser cannot make WebP files — upload the logo from Chrome." };
+    }
+    return blob;
+  } catch {
+    return { error: "That file could not be read as an image." };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * A brand's or a make's logo, into the same bucket as the photographs, as a
+ * 200×72 WebP whatever it was uploaded as.
+ */
+export async function uploadBrandLogo(
+  file: File,
+  kind: "brand" | "make" = "brand",
+): Promise<PhotoResult | PhotoError> {
+  if (file.type !== "image/svg+xml" && !isImage(file)) {
     return { error: "A logo has to be a PNG, SVG, JPG or WebP." };
   }
 
@@ -211,26 +246,40 @@ export async function uploadBrandLogo(file: File): Promise<PhotoResult | PhotoEr
   const uid = auth?.user?.id;
   if (!uid) return { error: "Sign in to upload a logo." };
 
-  const ext = LOGO_EXT[file.type] ?? "png";
-  const path = `${uid}/brand-${Date.now().toString(36)}-${Math.random()
+  const webp = await toLogoWebp(file);
+  if ("error" in webp) return webp;
+
+  const path = `${uid}/${kind}-${Date.now().toString(36)}-${Math.random()
     .toString(36)
-    .slice(2, 7)}.${ext}`;
+    .slice(2, 7)}.webp`;
 
   const { error } = await supabase.storage
     .from(CAR_PHOTOS_BUCKET)
-    .upload(path, file, { contentType: file.type, upsert: false });
-
-  if (error) {
-    // An SVG needs the bucket to allow its type, which one migration adds — name
-    // that rather than leaving "mime type not supported" to be decoded.
-    const msg = /mime/i.test(error.message)
-      ? "The bucket does not accept SVG yet — run the brand logo migration."
-      : error.message;
-    return { error: msg };
-  }
+    .upload(path, webp, { contentType: "image/webp", upsert: false });
+  if (error) return { error: error.message };
 
   const { data } = supabase.storage.from(CAR_PHOTOS_BUCKET).getPublicUrl(path);
   return { url: data.publicUrl, path };
+}
+
+/**
+ * A logo from somewhere on the web — a search result or a pasted link — saved
+ * the same way as an upload. It comes through /api/logo-image, because a
+ * canvas cannot read another site's picture without CORS headers.
+ */
+export async function uploadLogoFromUrl(
+  url: string,
+  kind: "brand" | "make",
+): Promise<PhotoResult | PhotoError> {
+  const res = await fetch(`/api/logo-image?url=${encodeURIComponent(url)}`, {
+    headers: await authHeader(),
+  }).catch(() => null);
+  if (!res?.ok) {
+    const body = (await res?.json().catch(() => null)) as { error?: string } | null;
+    return { error: body?.error || "That picture could not be fetched." };
+  }
+  const blob = await res.blob();
+  return uploadBrandLogo(new File([blob], "logo", { type: blob.type }), kind);
 }
 
 /** The storage path inside a public URL, or null if it is someone else's link. */

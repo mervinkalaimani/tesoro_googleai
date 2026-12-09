@@ -11,7 +11,16 @@
  * spelling, which is also how two spellings become one.
  */
 import { useMemo, useState } from "react";
-import { Check, Loader2, Pencil, Plus, Search, X } from "lucide-react";
+import {
+  ArrowDownAZ,
+  ArrowDownWideNarrow,
+  Check,
+  Loader2,
+  Pencil,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -22,9 +31,16 @@ import { AssortmentManager } from "@/components/assortment-manager";
 import { BrandLogoManager } from "@/components/brand-logo-manager";
 import { CataloguePhotos } from "@/components/catalogue-photos";
 import { useCatalog } from "@/lib/catalog-store";
-import { META_LABEL, metaValues, renameMetaValue, type MetaField } from "@/lib/metadata-fields";
+import {
+  byNameSort,
+  META_LABEL,
+  metaValues,
+  renameMetaValue,
+  type MetaField,
+  type NameSort,
+} from "@/lib/metadata-fields";
 
-type Tab = MetaField | "assortments" | "entries" | "logos" | "photos";
+type Tab = MetaField | "assortments" | "entries" | "photos";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "brand", label: "Brands" },
@@ -33,15 +49,14 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "colour", label: "Colours" },
   { value: "assortments", label: "Assortments" },
   { value: "entries", label: "Entries" },
-  { value: "logos", label: "Logos" },
   { value: "photos", label: "Photos" },
 ];
 
 const isMetaField = (t: Tab): t is MetaField =>
-  t !== "assortments" && t !== "entries" && t !== "logos" && t !== "photos";
+  t !== "assortments" && t !== "entries" && t !== "photos";
 
 /** One field's spellings, with a rename each. */
-function ValueList({ field, q }: { field: MetaField; q: string }) {
+function ValueList({ field, q, sort }: { field: MetaField; q: string; sort: NameSort }) {
   const { catalog, refreshCatalog } = useCatalog();
   const [editing, setEditing] = useState<{ key: string; value: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -49,8 +64,9 @@ function ValueList({ field, q }: { field: MetaField; q: string }) {
   const values = useMemo(() => metaValues(catalog, field), [catalog, field]);
   const shown = useMemo(() => {
     const want = q.trim().toLowerCase();
-    return want ? values.filter((v) => v.label.toLowerCase().includes(want)) : values;
-  }, [values, q]);
+    const hits = want ? values.filter((v) => v.label.toLowerCase().includes(want)) : values;
+    return hits.map((v) => ({ ...v, n: v.count })).sort(byNameSort(sort));
+  }, [values, q, sort]);
 
   const save = async (key: string, from: string) => {
     const to = (editing?.value || "").trim();
@@ -153,7 +169,8 @@ export function MetadataEditor() {
   const [tab, setTab] = useState<Tab>("brand");
   const [q, setQ] = useState("");
   const [addOpen, setAddOpen] = useState(false);
-  const searchable = isMetaField(tab) || tab === "assortments" || tab === "logos";
+  const [sort, setSort] = useState<NameSort>("count");
+  const searchable = isMetaField(tab) || tab === "assortments";
   const tabControl = (
     <SegmentControl<Tab>
       value={tab}
@@ -186,13 +203,28 @@ export function MetadataEditor() {
                   onChange={(e) => setQ(e.target.value)}
                   placeholder={`Search ${(isMetaField(tab)
                     ? META_LABEL[tab]
-                    : tab === "logos"
-                      ? "brands"
-                      : "assortments"
+                    : "assortments"
                   ).toLowerCase()}…`}
                   className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
                 />
               </label>
+            )}
+            {isMetaField(tab) && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                title={sort === "name" ? "Sorted A to Z" : "Sorted by most castings"}
+                onClick={() => setSort((s) => (s === "name" ? "count" : "name"))}
+                className="h-9 shrink-0 gap-1.5 rounded-full"
+              >
+                {sort === "name" ? (
+                  <ArrowDownAZ className="size-3.5" />
+                ) : (
+                  <ArrowDownWideNarrow className="size-3.5" />
+                )}
+                {sort === "name" ? "Name" : "Castings"}
+              </Button>
             )}
             {tab === "assortments" && (
               <Button
@@ -209,11 +241,16 @@ export function MetadataEditor() {
             {tabControl}
           </div>
 
-          {isMetaField(tab) && <ValueList key={tab} field={tab} q={q} />}
+          {/* Brands and makes have a logo as well as a spelling. */}
+          {(tab === "brand" || tab === "make") && (
+            <BrandLogoManager key={tab} q={q} kind={tab} sort={sort} />
+          )}
+          {isMetaField(tab) && tab !== "brand" && tab !== "make" && (
+            <ValueList key={tab} field={tab} q={q} sort={sort} />
+          )}
           {tab === "assortments" && (
             <AssortmentManager q={q} addOpen={addOpen} onAdded={() => setAddOpen(false)} />
           )}
-          {tab === "logos" && <BrandLogoManager q={q} />}
           {/* Finding photographs for castings is work on the catalogue, not on
           anybody’s account. It sat at the bottom of the Users screen because
           that was the only admin page there was. */}

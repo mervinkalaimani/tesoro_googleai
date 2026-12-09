@@ -40,12 +40,16 @@ export function WebImageSearchDialog({
   onOpenChange,
   initialQuery,
   onPick,
+  title = "Search the web for a photo",
+  description = "Edit the words or switch providers if needed, then tap a picture to use it for this car.",
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   /** The car in words, from the form's own fields. */
   initialQuery: string;
   onPick: (url: string) => void;
+  title?: string;
+  description?: string;
 }) {
   const [text, setText] = useState(initialQuery);
   const [engine, setEngineState] = useState<SearchEngine>(() => getSearchEngine());
@@ -97,10 +101,8 @@ export function WebImageSearchDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Search the web for a photo</DialogTitle>
-          <DialogDescription>
-            Edit the words or switch providers if needed, then tap a picture to use it for this car.
-          </DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
