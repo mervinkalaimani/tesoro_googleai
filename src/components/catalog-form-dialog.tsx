@@ -93,23 +93,6 @@ type FieldError = {
   short?: string;
 };
 
-/** The fields that live behind "What the casting is". */
-const IDENTITY_FIELDS = new Set<FieldKey>([
-  "make",
-  "model",
-  "variant",
-  "year",
-  "colour",
-  "type",
-  "brand",
-  "assortment",
-  "series",
-  "subSeries",
-  "carNumber",
-  "size",
-  "rarity",
-]);
-
 export function CatalogFormDialog({
   open,
   entry,
@@ -280,11 +263,6 @@ export function CatalogFormDialog({
    * finished while being empty. The pack opens only when there is one, and the
    * photo only when it is the one thing this person may change.
    */
-  const [showIdentity, setShowIdentity] = useState(true);
-  const [showAssortments, setShowAssortments] = useState(true);
-  const [showRelease, setShowRelease] = useState(true);
-  const [showPack, setShowPack] = useState(true);
-  const [showPhoto, setShowPhoto] = useState(true);
   /** Whether the photos found for this casting are open under the header card. */
   /** Whether a second copy of this dialog is open, filing a pack member. */
   const [addingMember, setAddingMember] = useState(false);
@@ -355,13 +333,6 @@ export function CatalogFormDialog({
     );
     const existing = entry && entry !== "new" ? (packMembers[entry.car_id] ?? []) : [];
     setMembers(existing);
-    // A pack is shown open, because a shut "Multipack" header is the one thing
-    // on this form nobody thinks to look inside.
-    setShowPack(true);
-    setShowIdentity(!isImageOnly);
-    setShowAssortments(!isImageOnly);
-    setShowRelease(!isImageOnly);
-    setShowPhoto(true);
     // packMembers is read for the entry being opened; re-running when the whole
     // map changes would throw away an edit in progress the moment any other
     // pack was saved.
@@ -491,7 +462,6 @@ export function CatalogFormDialog({
         `${scanned.make || prev.make || ""} ${scanned.model || prev.model || ""}`.trim(),
     }));
     setValidationError(null);
-    setShowIdentity(true);
     toast.success("Applied card details to catalogue form");
   };
 
@@ -878,13 +848,10 @@ export function CatalogFormDialog({
     ],
   );
 
-  // Once the flagged field is rendered — its group may have to be opened first —
-  // bring it into view and put the caret in it.
+  // Once the flagged field is rendered, bring it into view and put the caret in it.
   useEffect(() => {
     if (!jumpToError.current || !validationError) return;
     jumpToError.current = false;
-    if (IDENTITY_FIELDS.has(validationError.field)) setShowIdentity(true);
-    else setShowRelease(true);
     const frame = requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>(`[data-field="${validationError.field}"]`);
       if (!el) return;
@@ -1321,8 +1288,6 @@ export function CatalogFormDialog({
                   badge={identityBadge}
                   badgeTone={identityBadge === "not set" ? "warn" : "muted"}
                   bare={iosForm}
-                  open={showIdentity}
-                  onToggle={() => setShowIdentity((v) => !v)}
                 >
                   {/* The same thirteen fields the car form edits, from the same
                     component — so a brand narrows its assortments here too, and
@@ -1342,13 +1307,14 @@ export function CatalogFormDialog({
                     const displayName = (
                       <Field
                         label="Display name"
-                        info="Built from make, model and variant if you leave it blank."
+                        info="Built from make, model and variant until you change it."
                       >
+                        {/* The built name as real text, to add to rather than retype. */}
                         <ClearableInput
                           disabled={isImageOnly}
-                          value={form.name || ""}
+                          value={form.name || autoName}
                           onChange={(e) => set("name", e.target.value)}
-                          placeholder={autoName || "Make Model Variant"}
+                          placeholder="Make Model Variant"
                           aria-label="Display name"
                         />
                       </Field>
@@ -1374,8 +1340,6 @@ export function CatalogFormDialog({
                   }
                   badge={assortmentsBadge}
                   badgeTone={boxes[0].assortment ? "muted" : "warn"}
-                  open={showAssortments}
-                  onToggle={() => setShowAssortments((v) => !v)}
                 >
                   <AssortmentHeader />
                   <div className="space-y-2">
@@ -1494,8 +1458,6 @@ export function CatalogFormDialog({
                   title="Multipack"
                   info="A box of cars sold together for one price. The cars inside stop being listed on their own."
                   badge={packBadge(isPack, declaredSize, members.length)}
-                  open={showPack}
-                  onToggle={() => setShowPack((v) => !v)}
                 >
                   <MultipackField
                     isPack={isPack}
@@ -1516,13 +1478,7 @@ export function CatalogFormDialog({
                   />
                 </FormSection>
 
-                <FormSection
-                  id="release"
-                  title="Release status"
-                  badge={releaseBadge}
-                  open={showRelease}
-                  onToggle={() => setShowRelease((v) => !v)}
-                >
+                <FormSection id="release" title="Release status" badge={releaseBadge}>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <Field label="Release status">
                       <SegmentControl<ReleaseStatus>
@@ -1615,8 +1571,6 @@ export function CatalogFormDialog({
                   title="Photo"
                   info="The picture everyone browsing the catalogue will see."
                   badge={photoBadge}
-                  open={showPhoto}
-                  onToggle={() => setShowPhoto((v) => !v)}
                 >
                   {/* layout="split": on a desktop the frame is smaller and the
                     found photos fill the space to its right, the same as the

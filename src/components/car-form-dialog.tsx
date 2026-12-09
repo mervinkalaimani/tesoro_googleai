@@ -577,13 +577,9 @@ export function CarFormDialog({
    * has already filled them in; they open on their own when the car was entered
    * by hand, or when one of them fails validation and has to be shown.
    */
-  const [showIdentity, setShowIdentity] = useState(true);
   /** Whether the photos found for this car are open under the identity card. */
   /** Whether a second wizard is open over this one, filing a pack member. */
   const [addingMember, setAddingMember] = useState(false);
-  const [showPurchase, setShowPurchase] = useState(true);
-  const [showCondition, setShowCondition] = useState(true);
-  const [showExtras, setShowExtras] = useState(true);
   /**
    * Whether step two's summary describes a car the catalogue filled in. Only for
    * the badge: a car entered by hand has nothing to claim credit for.
@@ -605,8 +601,6 @@ export function CarFormDialog({
   const [packList, setPackList] = useState<string[]>([]);
   /** Until this is touched, the pack fields follow whatever casting is picked. */
   const packTouched = useRef(false);
-  const [showPack, setShowPack] = useState(true);
-  const [showAssortments, setShowAssortments] = useState(true);
 
   /**
    * An ISO row is a car you are looking for, not one you bought. There is no
@@ -847,7 +841,6 @@ export function CarFormDialog({
     // are kept open so they can be reviewed and edited as needed.
     if (fromPrefill || isClone) {
       setFromCatalogue(true);
-      setShowIdentity(true);
       setCurrentStep(2);
       if (prefill) {
         templateOriginRef.current = {
@@ -862,7 +855,6 @@ export function CarFormDialog({
       // Otherwise back to how a fresh dialog starts: a previous pre-filled open
       // must not leave the next by-hand one thinking it came from the catalogue.
       setFromCatalogue(false);
-      setShowIdentity(true);
       templateOriginRef.current = {};
     }
     setDraftReady(true);
@@ -925,7 +917,6 @@ export function CarFormDialog({
     // with the fields open: what a camera read is worth checking.
     if (mode === "add" && currentStep === 1) {
       setFromCatalogue(false);
-      setShowIdentity(true);
       setCurrentStep(2);
     }
   };
@@ -984,7 +975,6 @@ export function CarFormDialog({
     setRelinkedTo(null);
     applyExisting(car);
     setFromCatalogue(true);
-    setShowIdentity(true);
     setCurrentStep(2);
   };
 
@@ -993,7 +983,6 @@ export function CarFormDialog({
     setRelinkedTo(null);
     setValidationError(null);
     setFromCatalogue(false);
-    setShowIdentity(true);
     setCurrentStep(2);
   };
 
@@ -1207,7 +1196,6 @@ export function CarFormDialog({
   // catalogue entry speaks first; a casting it has never heard of is read from
   // what has been typed.
   const [pickedMates, setPickedMates] = useState<string[]>([]);
-  const [showSet, setShowSet] = useState(true);
   const thisSet = useMemo(
     () =>
       mode !== "add"
@@ -1391,7 +1379,6 @@ export function CarFormDialog({
     setIsPack(catalogPack.isPack);
     setPackSize(catalogPack.size);
     setPackList(catalogPack.members);
-    setShowPack(true);
   }, [open, catalogPack]);
 
   /**
@@ -1560,30 +1547,9 @@ export function CarFormDialog({
 
   // Once the flagged field is rendered (a step change may be needed first),
   // bring it into view and put the caret in it.
-  /** The fields that live behind "Edit these details". */
-  const CATALOGUE_FIELDS = new Set<keyof CarFormData>([
-    "make",
-    "model",
-    "variant",
-    "year",
-    "colour",
-    "type",
-    "brand",
-    // assortment is deliberately absent: it moved to Seller & payment.
-    "series",
-    "subSeries",
-    "carNumber",
-    "size",
-    "rarity",
-  ]);
-
   useEffect(() => {
     if (!jumpToError.current || !validationError) return;
     jumpToError.current = false;
-    // Opening it first: scrolling to a field inside a shut group scrolls to
-    // nothing, and the person is told to fix something they cannot see.
-    if (CATALOGUE_FIELDS.has(validationError.field)) setShowIdentity(true);
-    if (!CATALOGUE_FIELDS.has(validationError.field)) setShowPurchase(true);
     const frame = requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>(`[data-field="${validationError.field}"]`);
       if (!el) return;
@@ -2278,12 +2244,14 @@ export function CarFormDialog({
   const displayNameField = (
     <Field
       label="Display name"
-      info="Blank builds it from make and model. Yours only: the catalogue and other collections are not touched."
+      info="Built from make and model until you change it. Yours only: the catalogue and other collections are not touched."
     >
+      {/* The built name as real text, to add to rather than retype. Untouched, it stays blank in
+          the form and keeps following make and model; emptying it goes back to the built name. */}
       <ClearableInput
-        value={form.displayName}
+        value={form.displayName || derivedName(form)}
         onChange={(e) => set("displayName", e.target.value)}
-        placeholder={derivedName(form) || "Make Model"}
+        placeholder="Make Model"
         aria-label="Display name"
       />
     </Field>
@@ -2309,8 +2277,6 @@ export function CarFormDialog({
       }
       badge={fromCatalogue ? "from catalogue" : "as entered"}
       bare={iosForm}
-      open={showIdentity}
-      onToggle={() => setShowIdentity((v) => !v)}
     >
       {held && initial && (
         <p className="mb-3 inline-flex rounded bg-amber-500/15 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">
@@ -2368,8 +2334,6 @@ export function CarFormDialog({
         }
         badge={assortmentsBadge}
         badgeTone={form.assortment.trim() ? "muted" : "warn"}
-        open={showAssortments}
-        onToggle={() => setShowAssortments((v) => !v)}
       >
         {/* The catalogue knows this casting in more than one box, so which one
             yours came out of is a question with an answer — not a row to fill
@@ -2441,8 +2405,6 @@ export function CarFormDialog({
               : "A box of cars sold together for one price. It is shared, so it is edited in the catalogue."
         }
         badge={packBadge(isPack, packSize, packList.length)}
-        open={showPack}
-        onToggle={() => setShowPack((v) => !v)}
       >
         <MultipackField
           isPack={isPack}
@@ -2477,8 +2439,6 @@ export function CarFormDialog({
             pickedMates.length ? `${pickedMates.length} more` : `${setMatesList.length} in set`
           }
           bare={iosForm}
-          open={showSet}
-          onToggle={() => setShowSet((v) => !v)}
         >
           <SetMatesField
             label={thisSet.label}
@@ -2502,8 +2462,6 @@ export function CarFormDialog({
         badge={purchaseBadge}
         badgeTone={purchaseBadgeTone}
         bare={iosForm}
-        open={showPurchase}
-        onToggle={() => setShowPurchase((v) => !v)}
       >
         {/* Each answered by tapping rather than typing, in the order you know
             the answers in: which box it came in, where it has got to, who sold
@@ -2755,8 +2713,6 @@ export function CarFormDialog({
         title="Condition"
         info="Only meaningful once the car is in hand. Tap the chosen grade again to clear it."
         badge={conditionBadge}
-        open={showCondition}
-        onToggle={() => setShowCondition((v) => !v)}
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Car condition">
@@ -2782,13 +2738,7 @@ export function CarFormDialog({
         </div>
       </FormSection>
 
-      <FormSection
-        id="photo"
-        title="Photo & notes"
-        badge={extrasBadge}
-        open={showExtras}
-        onToggle={() => setShowExtras((v) => !v)}
-      >
+      <FormSection id="photo" title="Photo & notes" badge={extrasBadge}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {/* Which carton this copy came out of. The casting has one too, for
               the case the run shipped in; yours is yours, and saving the

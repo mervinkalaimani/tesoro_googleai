@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef } from "react";
-import { AlertCircle, ChevronRight, ExternalLink, Info, X } from "lucide-react";
+import { AlertCircle, ExternalLink, Info, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -210,9 +210,9 @@ export function ClearableInput({ className, ...props }: React.ComponentProps<typ
 }
 
 /**
- * A labelled, collapsible group of fields, with what it holds on the header so a
- * shut one still tells you something. A caveat worth knowing goes behind the ⓘ
- * beside the title rather than in a paragraph under the fields.
+ * A labelled group of fields, with what it holds on the header. Always open: these are sections of
+ * one form, not an accordion. A caveat worth knowing goes behind the ⓘ beside the title rather than
+ * in a paragraph under the fields.
  */
 export function FormSection({
   id,
@@ -220,8 +220,6 @@ export function FormSection({
   info,
   badge,
   badgeTone = "muted",
-  open,
-  onToggle,
   bare,
   children,
 }: {
@@ -233,40 +231,17 @@ export function FormSection({
   badge?: string;
   /** "warn" for a badge that is flagging something missing. */
   badgeTone?: "muted" | "warn";
-  open: boolean;
-  onToggle: () => void;
   /** On the phone form: the content draws its own cards (IosCard), so no single group goes round it. */
   bare?: boolean;
   children: React.ReactNode;
 }) {
   const ios = useIosForm();
-  // The whole header toggles. The button inside is what a keyboard reaches; its click bubbles up
-  // to here, and the ⓘ stops its own so opening the note does not fold the section.
   const header = (className: string, titleClass: string) => (
-    <div
-      onClick={onToggle}
-      className={cn("flex w-full cursor-pointer items-center gap-2", className)}
-    >
-      <button
-        type="button"
-        aria-expanded={open}
-        className="flex min-w-0 items-center gap-1.5 text-left"
-      >
-        {!ios && (
-          <ChevronRight
-            className={cn(
-              "size-3.5 shrink-0 text-muted-foreground transition-transform",
-              open && "rotate-90",
-            )}
-          />
-        )}
-        <span className={cn("truncate", titleClass)}>{title}</span>
-      </button>
-      {info && (
-        <span onClick={(e) => e.stopPropagation()} className="flex">
-          <InfoTip label={title} text={info} />
-        </span>
-      )}
+    // Rides the top while its fields are on screen, as a grouped table's header does, so you can
+    // always see which section you are filling in.
+    <div className={cn("sticky top-0 z-10 flex w-full items-center gap-2", className)}>
+      <h3 className={cn("min-w-0 truncate", titleClass)}>{title}</h3>
+      {info && <InfoTip label={title} text={info} />}
       <span className="flex-1" />
       {badge && (
         <span
@@ -280,14 +255,6 @@ export function FormSection({
           {badge}
         </span>
       )}
-      {ios && (
-        <ChevronRight
-          className={cn(
-            "size-4 shrink-0 text-muted-foreground transition-transform",
-            open && "rotate-90",
-          )}
-        />
-      )}
     </div>
   );
   if (ios) {
@@ -295,13 +262,13 @@ export function FormSection({
     // holds the rows, with a hairline between them. No frame round the section as well.
     return (
       <section data-section={id} className="scroll-mt-2">
-        {/* Rides the top while its rows are on screen, as a grouped table's header does. */}
         {header(
-          "sticky top-0 z-10 bg-background px-4 py-2",
+          "bg-background px-4 py-2",
           "text-xs font-semibold uppercase tracking-wider text-muted-foreground",
         )}
-        {open && bare && <div className="space-y-4">{children}</div>}
-        {open && !bare && (
+        {bare ? (
+          <div className="space-y-4">{children}</div>
+        ) : (
           <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
             {/* -mt-px hides the first row's hairline under the group's edge; the rows sit flush,
                 and anything that put a gap between them (grids, stacks) is closed up. */}
@@ -327,13 +294,11 @@ export function FormSection({
       // plain inside the top of it rather than on a grey bar.
       className="scroll-mt-2 rounded-xl border border-border/60 bg-card shadow-xs"
     >
-      {/* Rides the top of the form while its own fields are on screen, so you
-          can always see which section you are filling in. */}
       {header(
-        "sticky top-0 z-10 rounded-t-xl bg-card/90 px-4 py-2.5 backdrop-blur-sm",
+        "rounded-t-xl bg-card/90 px-4 py-2.5 backdrop-blur-sm",
         "text-[13px] font-semibold text-foreground",
       )}
-      {open && <div className="px-4 pb-4 pt-1">{children}</div>}
+      <div className="px-4 pb-4 pt-1">{children}</div>
     </section>
   );
 }

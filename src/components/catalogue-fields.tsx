@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 
 import { Combobox } from "@/components/ui/combobox";
-import { cn } from "@/lib/utils";
 import { SegmentControl } from "@/components/segment-control";
 import { Field, ClearableInput, IosCard, useIosForm } from "@/components/form-parts";
 import {
@@ -391,26 +390,27 @@ export function CatalogueFields({
     );
   }
 
-  // The six a car is looked up by first, then a hairline, then the rest.
-  const grid = "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3";
+  // The same two groups as the phone, each its own quiet panel: the car, then the brand.
+  const group =
+    "grid grid-cols-1 gap-3 rounded-lg border border-border/50 bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-3";
   return (
     <div className="space-y-3">
-      <div className={grid}>
+      <div className={group}>
         {F.make}
         {F.model}
         {F.variant}
-        {F.brand}
-        {F.colour}
         {F.year}
-      </div>
-      <div className={cn(grid, "border-t border-border/50 pt-3")}>
+        {F.colour}
         {F.type}
         {F.rarity}
-        {F.size}
+      </div>
+      <div className={group}>
+        {F.brand}
+        {F.assortment}
         {F.series}
         {F.subSeries}
         {F.carNumber}
-        {F.assortment}
+        {F.size}
       </div>
     </div>
   );

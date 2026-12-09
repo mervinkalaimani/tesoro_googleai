@@ -17,6 +17,7 @@ import { Trash2, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { ClearableInput, Field, useIosForm } from "@/components/form-parts";
+import { IosPicker } from "@/components/ios-field";
 import { SegmentControl } from "@/components/segment-control";
 import { mrpOptionsFor } from "@/lib/car-prices";
 import { inrPriceFull } from "@/lib/format";
@@ -39,7 +40,12 @@ const cols = (money: boolean) =>
 
 export function AssortmentHeader({ money = false }: { money?: boolean }) {
   return (
-    <div className={cn("hidden gap-2 pb-1.5 text-xs font-medium text-muted-foreground sm:grid", cols(money))}>
+    <div
+      className={cn(
+        "hidden gap-2 pb-1.5 text-xs font-medium text-muted-foreground sm:grid",
+        cols(money),
+      )}
+    >
       <span>Assortment *</span>
       <span>Retail / MRP *</span>
       {money ? <span>Buying price *</span> : null}
@@ -163,21 +169,24 @@ export function AssortmentRow({
         {between}
         <Field label="Retail / MRP" required>
           <div className="flex min-w-0 items-center justify-end gap-2">
-            {priced.length > 0 && (
-              <SegmentControl
-                value={known ? String(mrp) : OTHER_MRP}
-                options={[
-                  ...priced.map((v) => ({ value: String(v), label: inrPriceFull(v) })),
-                  { value: OTHER_MRP, label: "Other" },
-                ]}
+            {/* The usual prices to pick from, and its search box takes a new one: typing "650"
+                offers Use "650". An "Other" at the foot of ten prices was off the screen. */}
+            {priced.length > 0 ? (
+              <IosPicker
+                label="Retail price"
+                placeholder="179"
+                allowNew
+                value={mrp ? String(mrp) : ""}
+                options={(mrp && !priced.includes(mrp) ? [...priced, mrp] : priced).map((v) => ({
+                  value: String(v),
+                  label: inrPriceFull(v),
+                }))}
                 onChange={(v) => {
-                  if (v === OTHER_MRP) return setTyped(true);
-                  setTyped(false);
-                  onMrp(Number(v));
+                  const n = Number(v.replace(/[^\d.]/g, ""));
+                  if (n > 0) onMrp(n);
                 }}
               />
-            )}
-            {showInput && (
+            ) : (
               <div className="w-24 shrink-0">
                 <ClearableInput
                   type="number"
