@@ -2275,6 +2275,20 @@ export function CarFormDialog({
     </div>
   );
 
+  const displayNameField = (
+    <Field
+      label="Display name"
+      info="Blank builds it from make and model. Yours only: the catalogue and other collections are not touched."
+    >
+      <ClearableInput
+        value={form.displayName}
+        onChange={(e) => set("displayName", e.target.value)}
+        placeholder={derivedName(form) || "Make Model"}
+        aria-label="Display name"
+      />
+    </Field>
+  );
+
   /**
    * Which car this is, as one line you confirm rather than sixteen fields you
    * fill. The fields are still here, one tap down.
@@ -2286,7 +2300,13 @@ export function CarFormDialog({
     <FormSection
       id="car"
       title="Car details"
-      description="Make, model and the details that tell releases apart."
+      info={
+        held && initial
+          ? `Not in the shared catalogue yet. It is filed ${heldLabel(initial)}, and what you type until then is what gets filed.`
+          : isEdit
+            ? "Changes here are to your copy only, not the shared catalogue entry. If it is now a different release, link it to the right entry from the menu."
+            : "If these describe a different release, it gets its own Catalogue ID."
+      }
       badge={fromCatalogue ? "from catalogue" : "as entered"}
       bare={iosForm}
       open={showIdentity}
@@ -2314,43 +2334,10 @@ export function CarFormDialog({
         {/* The one field here that is only ever yours: it is written to your row
             and nothing reads it back into the catalogue. */}
         {iosForm ? (
-          <IosCard>
-            <Field label="Display name">
-              <ClearableInput
-                value={form.displayName}
-                onChange={(e) => set("displayName", e.target.value)}
-                placeholder={derivedName(form) || "Make Model"}
-                aria-label="Display name"
-              />
-              <p className="pt-1 text-xs text-muted-foreground">
-                What you call this one. Blank builds it from make and model. Yours only — the
-                catalogue and other collections are not touched.
-              </p>
-            </Field>
-          </IosCard>
+          <IosCard>{displayNameField}</IosCard>
         ) : (
-          <div className="mt-3 border-t border-border/50 pt-3">
-            <Field label="Display name">
-              <ClearableInput
-                value={form.displayName}
-                onChange={(e) => set("displayName", e.target.value)}
-                placeholder={derivedName(form) || "Make Model"}
-                aria-label="Display name"
-              />
-              <p className="pt-1 text-xs text-muted-foreground">
-                What you call this one. Blank builds it from make and model. Yours only — the
-                catalogue and other collections are not touched.
-              </p>
-            </Field>
-          </div>
+          <div className="mt-3 border-t border-border/50 pt-3">{displayNameField}</div>
         )}
-        <p className={cn("mt-2.5 text-xs text-muted-foreground", iosForm && "hidden")}>
-          {held && initial
-            ? `This casting is not in the shared catalogue yet. It is filed ${heldLabel(initial)}, and what you type until then is what gets filed.`
-            : isEdit
-              ? "These describe your copy. Correcting them here does not rewrite the shared catalogue entry — if they now describe a different release, link this car to the right entry from the menu."
-              : "You can adjust any fields (colour, variant, year, car number, etc.) for this car. If the details describe a different release, a unique Catalogue ID will be assigned."}
-        </p>
       </div>
     </FormSection>
   );
@@ -2374,7 +2361,11 @@ export function CarFormDialog({
       <FormSection
         id="assortments"
         title="Assortments"
-        description="The box your copy came out of, and what it cost."
+        info={
+          boxes.length > 1
+            ? "This casting is in more than one box. Pick the one yours came out of; the others stay in the catalogue."
+            : "Filing this casting in another box as well is done in the catalogue."
+        }
         badge={assortmentsBadge}
         badgeTone={form.assortment.trim() ? "muted" : "warn"}
         open={showAssortments}
@@ -2385,9 +2376,7 @@ export function CarFormDialog({
             in. Picking one brings its price with it. */}
         {boxes.length > 1 && (
           <div className="mb-3">
-            <p className="mb-1.5 text-xs text-muted-foreground">
-              Which box is yours? This casting is sold in {boxes.length}.
-            </p>
+            <p className="mb-1.5 text-xs text-muted-foreground">Which box is yours?</p>
             <SegmentControl
               row
               value={boxes.find((b) => b.assortment === form.assortment.trim())?.assortment ?? ""}
@@ -2438,19 +2427,19 @@ export function CarFormDialog({
             onSpent={isIso ? undefined : handleSpentChange}
           />
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          {!form.brand
-            ? "Pick a brand first — an assortment is one maker's own range."
-            : boxes.length > 1
-              ? "One box, the one yours came out of. The others are the same casting in the catalogue, and this car is filed under whichever you pick."
-              : "The box your copy came out of, and what it cost. Filing this casting in another box as well is the catalogue's own window."}
-        </p>
+        {!form.brand && <p className="mt-2 text-xs text-muted-foreground">Pick a brand first.</p>}
       </FormSection>
 
       <FormSection
         id="multipack"
         title="Multipack"
-        description="Whether this casting is a box of cars rather than one."
+        info={
+          !isPack && boxes.length > 1
+            ? "This casting is in more than one box, so it is not itself a box. Change that in the catalogue."
+            : isAdmin
+              ? "A box of cars sold together for one price. The box is shared in the catalogue, and the cars inside stop being listed on their own."
+              : "A box of cars sold together for one price. It is shared, so it is edited in the catalogue."
+        }
         badge={packBadge(isPack, packSize, packList.length)}
         open={showPack}
         onToggle={() => setShowPack((v) => !v)}
@@ -2469,20 +2458,13 @@ export function CarFormDialog({
             setPackList(ids);
           }}
           // A casting the catalogue knows in two boxes cannot also be a box.
-          // Greyed out with the reason under it, and one assortment ticks as
+          // Greyed out with the reason behind the ⓘ, and one assortment ticks as
           // it always did.
           disabled={!isAdmin || (!isPack && boxes.length > 1)}
           canEditMembers={isAdmin}
           onAddNew={isAdmin ? () => setAddingMember(true) : undefined}
           selfCarId={derivedCatalogCarId}
         />
-        <p className="mt-2.5 text-xs text-muted-foreground">
-          {!isPack && boxes.length > 1
-            ? "The catalogue has this casting in more than one box, so it is not itself a box. That is changed in the catalogue's own window."
-            : isAdmin
-              ? "The box and what is in it are part of the shared catalogue, so this is what everyone who owns one sees. The cars inside stop being listed on their own."
-              : "The box is shared with everyone who owns one, so it is edited in the catalogue rather than here."}
-        </p>
       </FormSection>
 
       {/* The rest of the set, when the casting comes in one. Only offered while
@@ -2491,7 +2473,6 @@ export function CarFormDialog({
         <FormSection
           id="set"
           title="Set"
-          description="Other cars that come out with this one."
           badge={
             pickedMates.length ? `${pickedMates.length} more` : `${setMatesList.length} in set`
           }
@@ -2518,7 +2499,6 @@ export function CarFormDialog({
       <FormSection
         id="seller"
         title="Seller & payment"
-        description="Where it came from, what it cost, and whether it is paid for."
         badge={purchaseBadge}
         badgeTone={purchaseBadgeTone}
         bare={iosForm}
@@ -2595,9 +2575,7 @@ export function CarFormDialog({
 
           {isIso && (
             <p className="mt-3 border-l-2 border-primary/60 pl-3 text-xs text-muted-foreground">
-              An ISO entry is a car you are looking for, so seller, order date, spent, payment and
-              shipping do not apply — the two text ones are saved as NA rather than left blank. Its
-              MRP is worth noting, but not owed.
+              A car you are looking for: no seller, payment or shipping.
             </p>
           )}
 
@@ -2608,9 +2586,6 @@ export function CarFormDialog({
             Paid" over an empty balance, before anybody had said anything. */}
           {!isIso && form.payment.trim() !== "" && form.payment !== "Paid" && (
             <div className="mt-3 border-l-2 border-amber-500/60 pl-3">
-              <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Shown because payment is not Paid
-              </p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {/* Asked here rather than in the assortments row: what has been
                   handed over is a fact about the purchase, not about the box,
@@ -2647,17 +2622,10 @@ export function CarFormDialog({
                     month instead of a date, and no courier or tracking. */}
           {(stillComing || hasArrived) && (
             <div className={iosForm ? "" : "mt-3 border-l-2 border-sky-500/60 pl-3"}>
-              <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                {isPreOrder
-                  ? "A pre-order has a release window, not a shipping date"
-                  : hasArrived
-                    ? "It is here — expected / available date and delivery cost recorded"
-                    : `Shown because the status is "${form.status}"`}
-              </p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {hasArrived ? (
                   <>
-                    <Field label={iosForm ? "Expected date" : "Expected / available Date"}>
+                    <Field label={iosForm ? "Expected date" : "Expected / available date"}>
                       <ClearableInput
                         type="date"
                         value={form.expectedDate}
@@ -2667,7 +2635,7 @@ export function CarFormDialog({
                         }}
                       />
                     </Field>
-                    <Field label="Shipping Cost (INR)">
+                    <Field label="Shipping cost (INR)">
                       <ClearableInput
                         type="number"
                         min="0"
@@ -2681,7 +2649,10 @@ export function CarFormDialog({
                     </Field>
                   </>
                 ) : isPreOrder ? (
-                  <Field label="Expected by">
+                  <Field
+                    label="Expected by"
+                    info="Saved as the 1st of that month, and the day you will be reminded."
+                  >
                     {iosForm ? (
                       <IosPicker
                         label="Expected by"
@@ -2707,13 +2678,10 @@ export function CarFormDialog({
                         </SelectContent>
                       </Select>
                     )}
-                    <p className="px-1 pt-1 text-xs text-muted-foreground">
-                      Saved as the 1st of that month, and the day you will be reminded.
-                    </p>
                   </Field>
                 ) : (
                   <>
-                    <Field label={iosForm ? "Expected date" : "Expected / available Date"}>
+                    <Field label={iosForm ? "Expected date" : "Expected / available date"}>
                       <ClearableInput
                         type="date"
                         value={form.expectedDate}
@@ -2730,7 +2698,7 @@ export function CarFormDialog({
                       the status becomes In Transit. */}
                     {showTransit && (
                       <>
-                        <Field label="Delivery Partner">
+                        <Field label="Delivery partner">
                           <Combobox
                             clearable
                             value={form.deliveryPartner}
@@ -2752,7 +2720,7 @@ export function CarFormDialog({
                         {/* Shipping belongs with the shipment: you learn
                               what it cost from the same courier line that
                               gives you the tracking number. */}
-                        <Field label="Shipping Cost (INR)">
+                        <Field label="Shipping cost (INR)">
                           <ClearableInput
                             type="number"
                             min="0"
@@ -2785,7 +2753,7 @@ export function CarFormDialog({
       <FormSection
         id="condition"
         title="Condition"
-        description="The grade of the car and of the card it came on."
+        info="Only meaningful once the car is in hand. Tap the chosen grade again to clear it."
         badge={conditionBadge}
         open={showCondition}
         onToggle={() => setShowCondition((v) => !v)}
@@ -2812,15 +2780,11 @@ export function CarFormDialog({
             />
           </Field>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Only meaningful once the car is in hand. Tap the chosen grade again to clear it.
-        </p>
       </FormSection>
 
       <FormSection
         id="photo"
         title="Photo & notes"
-        description="A picture of your copy, and anything worth remembering."
         badge={extrasBadge}
         open={showExtras}
         onToggle={() => setShowExtras((v) => !v)}
@@ -2858,7 +2822,7 @@ export function CarFormDialog({
             </label>
           ) : (
             <div className="space-y-1.5">
-              <Label htmlFor="car-favourite" className="text-xs text-muted-foreground">
+              <Label htmlFor="car-favourite" className="text-xs font-medium text-muted-foreground">
                 Favourite
               </Label>
               <div className="flex h-9 items-center gap-2.5 rounded-md border border-input bg-background px-3">
@@ -2878,7 +2842,7 @@ export function CarFormDialog({
           )}
         </div>
         <div className={iosForm ? "space-y-2 border-t border-border/60 p-4" : "mt-3 space-y-2"}>
-          <Label className="text-xs text-muted-foreground">Photo</Label>
+          <Label className="text-xs font-medium text-muted-foreground">Photo</Label>
           {/* layout="split": on a desktop the frame is smaller and
                       the found photos fill the space to its right. */}
           <CarPhotoField

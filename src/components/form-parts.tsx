@@ -117,11 +117,10 @@ export function Field({
       )}
     >
       <div className="flex items-center gap-1">
-        {/* Small caps rather than sentence case: a label this size has to read
-            as a label and not as the first word of the answer. */}
+        {/* Sentence case, small and grey, as a macOS settings pane labels its fields. */}
         <Label
           className={cn(
-            "text-xs font-semibold uppercase tracking-wider",
+            "text-xs font-medium",
             error ? "text-destructive" : "text-muted-foreground",
           )}
         >
@@ -212,12 +211,13 @@ export function ClearableInput({ className, ...props }: React.ComponentProps<typ
 
 /**
  * A labelled, collapsible group of fields, with what it holds on the header so a
- * shut one still tells you something.
+ * shut one still tells you something. A caveat worth knowing goes behind the ⓘ
+ * beside the title rather than in a paragraph under the fields.
  */
 export function FormSection({
   id,
   title,
-  description,
+  info,
   badge,
   badgeTone = "muted",
   open,
@@ -228,8 +228,8 @@ export function FormSection({
   /** What the rail beside the form scrolls to. See editor-shell.tsx. */
   id?: string;
   title: string;
-  /** One line saying what the section is for, under its title. */
-  description?: string;
+  /** A caveat about the section, behind an ⓘ beside its title. */
+  info?: string;
   badge?: string;
   /** "warn" for a badge that is flagging something missing. */
   badgeTone?: "muted" | "warn";
@@ -240,38 +240,66 @@ export function FormSection({
   children: React.ReactNode;
 }) {
   const ios = useIosForm();
+  // The whole header toggles. The button inside is what a keyboard reaches; its click bubbles up
+  // to here, and the ⓘ stops its own so opening the note does not fold the section.
+  const header = (className: string, titleClass: string) => (
+    <div
+      onClick={onToggle}
+      className={cn("flex w-full cursor-pointer items-center gap-2", className)}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        className="flex min-w-0 items-center gap-1.5 text-left"
+      >
+        {!ios && (
+          <ChevronRight
+            className={cn(
+              "size-3.5 shrink-0 text-muted-foreground transition-transform",
+              open && "rotate-90",
+            )}
+          />
+        )}
+        <span className={cn("truncate", titleClass)}>{title}</span>
+      </button>
+      {info && (
+        <span onClick={(e) => e.stopPropagation()} className="flex">
+          <InfoTip label={title} text={info} />
+        </span>
+      )}
+      <span className="flex-1" />
+      {badge && (
+        <span
+          className={cn(
+            "shrink-0 rounded-full px-2 py-0.5 text-xs",
+            badgeTone === "warn"
+              ? "bg-primary/12 font-medium text-primary"
+              : "text-muted-foreground",
+          )}
+        >
+          {badge}
+        </span>
+      )}
+      {ios && (
+        <ChevronRight
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground transition-transform",
+            open && "rotate-90",
+          )}
+        />
+      )}
+    </div>
+  );
   if (ios) {
     // iOS Settings: the section's title above, outside, small and grey; then one rounded group that
     // holds the rows, with a hairline between them. No frame round the section as well.
     return (
       <section data-section={id} className="scroll-mt-2">
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          // Rides the top while its rows are on screen, as a grouped table's header does.
-          className="sticky top-0 z-10 flex w-full items-center gap-2 bg-background px-4 py-2 text-left"
-        >
-          <span className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            {title}
-          </span>
-          {badge && (
-            <span
-              className={cn(
-                "shrink-0 rounded-full px-2 py-0.5 text-xs font-medium",
-                badgeTone === "warn" ? "bg-primary/12 text-primary" : "text-muted-foreground",
-              )}
-            >
-              {badge}
-            </span>
-          )}
-          <ChevronRight
-            className={cn(
-              "size-4 shrink-0 text-muted-foreground transition-transform",
-              open && "rotate-90",
-            )}
-          />
-        </button>
+        {/* Rides the top while its rows are on screen, as a grouped table's header does. */}
+        {header(
+          "sticky top-0 z-10 bg-background px-4 py-2",
+          "text-xs font-semibold uppercase tracking-wider text-muted-foreground",
+        )}
         {open && bare && <div className="space-y-4">{children}</div>}
         {open && !bare && (
           <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
@@ -293,51 +321,19 @@ export function FormSection({
       //
       // No `overflow-hidden`: it would make this section the sticky header's
       // scrollport, and a box that never scrolls is a box a header never
-      // sticks inside. The corners are rounded on the header and the body
-      // instead, which is what the clip was doing.
-      className="scroll-mt-2 rounded-xl border border-border/70 bg-muted/30"
+      // sticks inside. The corners are rounded on the header instead.
+      //
+      // A macOS settings group: one white card with a quiet edge, its title
+      // plain inside the top of it rather than on a grey bar.
+      className="scroll-mt-2 rounded-xl border border-border/60 bg-card shadow-xs"
     >
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        // Rides the top of the form while its own fields are on screen, the
-        // way a grouped table's header does on iOS — so you can always see
-        // which section you are filling in.
-        className="sticky top-0 z-10 flex w-full items-start gap-2 rounded-t-xl border-b border-transparent bg-muted/80 px-3.5 py-2.5 text-left backdrop-blur-sm hover:bg-muted/50"
-      >
-        <span className="min-w-0 flex-1">
-          {/* Small, grey and in caps: a label for what follows rather than a
-              title competing with the field names under it. */}
-          <span className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            {title}
-          </span>
-          {description && (
-            <span className="mt-0.5 block text-xs text-muted-foreground">{description}</span>
-          )}
-        </span>
-        {badge && (
-          <span
-            className={cn(
-              "mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-xs font-medium",
-              badgeTone === "warn"
-                ? "bg-primary/12 text-primary"
-                : "bg-background text-muted-foreground",
-            )}
-          >
-            {badge}
-          </span>
-        )}
-        <ChevronRight
-          className={cn(
-            "mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform",
-            open && "rotate-90",
-          )}
-        />
-      </button>
-      {open && (
-        <div className="rounded-b-xl border-t border-border/70 bg-card p-3.5">{children}</div>
+      {/* Rides the top of the form while its own fields are on screen, so you
+          can always see which section you are filling in. */}
+      {header(
+        "sticky top-0 z-10 rounded-t-xl bg-card/90 px-4 py-2.5 backdrop-blur-sm",
+        "text-[13px] font-semibold text-foreground",
       )}
+      {open && <div className="px-4 pb-4 pt-1">{children}</div>}
     </section>
   );
 }

@@ -1318,7 +1318,6 @@ export function CatalogFormDialog({
                 <FormSection
                   id="identity"
                   title="Car details"
-                  description="Make, model and the details that tell releases apart."
                   badge={identityBadge}
                   badgeTone={identityBadge === "not set" ? "warn" : "muted"}
                   bare={iosForm}
@@ -1341,7 +1340,10 @@ export function CatalogFormDialog({
 
                   {(() => {
                     const displayName = (
-                      <Field label="Display name">
+                      <Field
+                        label="Display name"
+                        info="Built from make, model and variant if you leave it blank."
+                      >
                         <ClearableInput
                           disabled={isImageOnly}
                           value={form.name || ""}
@@ -1349,9 +1351,6 @@ export function CatalogFormDialog({
                           placeholder={autoName || "Make Model Variant"}
                           aria-label="Display name"
                         />
-                        <p className="pt-1 text-xs text-muted-foreground">
-                          Built from make, model and variant if you leave it blank.
-                        </p>
                       </Field>
                     );
                     return iosForm ? (
@@ -1368,7 +1367,11 @@ export function CatalogFormDialog({
                 <FormSection
                   id="assortments"
                   title="Assortments"
-                  description="Every box this casting is sold in, and what each retails for."
+                  info={
+                    isPack
+                      ? "A multipack is the product, so it has one assortment and one price. Untick Multipack to file this casting in more than one box."
+                      : "Each box is its own catalogue entry with its own ID and price, read as one casting. Colour, series and car number are shared by all of them."
+                  }
                   badge={assortmentsBadge}
                   badgeTone={boxes[0].assortment ? "muted" : "warn"}
                   open={showAssortments}
@@ -1484,17 +1487,12 @@ export function CatalogFormDialog({
                       Add from catalogue
                     </Button>
                   )}
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {isPack
-                      ? "A multipack is the product, so it has one assortment and one price. Untick Multipack below to file this casting in more than one box."
-                      : "Each box is its own catalogue entry with its own ID and price, and they read as one casting in the catalogue. Everything above — colour, series, car number — is shared by all of them."}
-                  </p>
                 </FormSection>
 
                 <FormSection
                   id="multipack"
                   title="Multipack"
-                  description="Whether this entry is a box of cars rather than one."
+                  info="A box of cars sold together for one price. The cars inside stop being listed on their own."
                   badge={packBadge(isPack, declaredSize, members.length)}
                   open={showPack}
                   onToggle={() => setShowPack((v) => !v)}
@@ -1521,7 +1519,6 @@ export function CatalogFormDialog({
                 <FormSection
                   id="release"
                   title="Release status"
-                  description="Whether it is out yet, and which case it shipped in."
                   badge={releaseBadge}
                   open={showRelease}
                   onToggle={() => setShowRelease((v) => !v)}
@@ -1543,7 +1540,10 @@ export function CatalogFormDialog({
                     </Field>
 
                     {isPreOrder ? (
-                      <Field label="Expected by">
+                      <Field
+                        label="Expected by"
+                        info="Saved as the 1st of that month, which is where the calendar puts it."
+                      >
                         {iosForm ? (
                           <IosPicker
                             label="Expected by"
@@ -1572,12 +1572,12 @@ export function CatalogFormDialog({
                             </SelectContent>
                           </Select>
                         )}
-                        <p className="px-1 pt-1 text-xs text-muted-foreground">
-                          Saved as the 1st of that month, which is where the calendar puts it.
-                        </p>
                       </Field>
                     ) : (
-                      <Field label="Released on">
+                      <Field
+                        label="Released on"
+                        info="What Recently Released dates this by. Left empty, the day the first collector receives one fills it in."
+                      >
                         <ClearableInput
                           type="date"
                           disabled={isImageOnly}
@@ -1586,10 +1586,6 @@ export function CatalogFormDialog({
                           onChange={(e) => set("released_at", e.target.value || null)}
                           aria-label="Released on"
                         />
-                        <p className="px-1 pt-1 text-xs text-muted-foreground">
-                          What Recently Released dates this by. Left empty, the day the first
-                          collector receives one fills it in.
-                        </p>
                       </Field>
                     )}
 
@@ -1597,7 +1593,10 @@ export function CatalogFormDialog({
                       the identity fields because it does not name the casting:
                       the same car comes back in a later case and is still the
                       same car, which is also why the ID does not read it. */}
-                    <Field label="Case / Mix">
+                    <Field
+                      label="Case / Mix"
+                      info="The case this release shipped in. A collector's own Case / Mix is on their car and is not set from here."
+                    >
                       <Combobox
                         clearable
                         disabled={isImageOnly}
@@ -1607,10 +1606,6 @@ export function CatalogFormDialog({
                         placeholder="e.g. 2026 K Case"
                         searchPlaceholder="Search cases, or type a new one…"
                       />
-                      <p className="px-1 pt-1 text-xs text-muted-foreground">
-                        The case this release shipped in. A collector&rsquo;s own Case / Mix is on
-                        their car and is not set from here.
-                      </p>
                     </Field>
                   </div>
                 </FormSection>
@@ -1618,7 +1613,7 @@ export function CatalogFormDialog({
                 <FormSection
                   id="photo"
                   title="Photo"
-                  description="The picture everyone browsing the catalogue will see."
+                  info="The picture everyone browsing the catalogue will see."
                   badge={photoBadge}
                   open={showPhoto}
                   onToggle={() => setShowPhoto((v) => !v)}

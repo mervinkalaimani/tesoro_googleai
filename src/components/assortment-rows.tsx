@@ -39,7 +39,7 @@ const cols = (money: boolean) =>
 
 export function AssortmentHeader({ money = false }: { money?: boolean }) {
   return (
-    <div className={cn("hidden gap-2 pb-1 text-xs text-muted-foreground sm:grid", cols(money))}>
+    <div className={cn("hidden gap-2 pb-1.5 text-xs font-medium text-muted-foreground sm:grid", cols(money))}>
       <span>Assortment *</span>
       <span>Retail / MRP *</span>
       {money ? <span>Buying price *</span> : null}

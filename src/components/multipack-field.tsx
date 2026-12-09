@@ -151,9 +151,6 @@ export function MultipackField({
               This is a multipack
             </span>
           </label>
-          <span className="flex-1 text-xs text-muted-foreground">
-            A box of cars sold together, bought once, for one price.
-          </span>
           {isPack && (
             <div className="flex items-center gap-2">
               <Label className="text-xs text-muted-foreground">Cars in the box</Label>

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 
 import { Combobox } from "@/components/ui/combobox";
+import { cn } from "@/lib/utils";
 import { SegmentControl } from "@/components/segment-control";
 import { Field, ClearableInput, IosCard, useIosForm } from "@/components/form-parts";
 import {
@@ -238,7 +239,7 @@ export function CatalogueFields({
       </Field>
     ),
     subSeries: !skip("subSeries") && (
-      <Field label="Sub Series">
+      <Field label="Sub series">
         <Combobox
           clearable
           disabled={disabled}
@@ -288,7 +289,7 @@ export function CatalogueFields({
     ),
     carNumber: !skip("carNumber") && (
       <Field
-        label={carNumberRequired ? "Car Number *" : "Car Number"}
+        label={carNumberRequired ? "Car number *" : "Car number"}
         name="carNumber"
         error={err("carNumber")}
         info={
@@ -335,7 +336,7 @@ export function CatalogueFields({
       </Field>
     ),
     size: !skip("size") && (
-      <Field label="Scale size (default 1:64)">
+      <Field label="Scale">
         <Combobox
           clearable
           disabled={disabled}
@@ -390,21 +391,27 @@ export function CatalogueFields({
     );
   }
 
+  // The six a car is looked up by first, then a hairline, then the rest.
+  const grid = "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3";
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {F.make}
-      {F.model}
-      {F.variant}
-      {F.year}
-      {F.series}
-      {F.subSeries}
-      {F.brand}
-      {F.assortment}
-      {F.carNumber}
-      {F.colour}
-      {F.type}
-      {F.size}
-      {F.rarity}
+    <div className="space-y-3">
+      <div className={grid}>
+        {F.make}
+        {F.model}
+        {F.variant}
+        {F.brand}
+        {F.colour}
+        {F.year}
+      </div>
+      <div className={cn(grid, "border-t border-border/50 pt-3")}>
+        {F.type}
+        {F.rarity}
+        {F.size}
+        {F.series}
+        {F.subSeries}
+        {F.carNumber}
+        {F.assortment}
+      </div>
     </div>
   );
 }
