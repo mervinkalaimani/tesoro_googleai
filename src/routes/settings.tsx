@@ -644,20 +644,7 @@ export function SettingsPage() {
               deleting it would leave the catalogue with nobody to keep it, so
               the card says so rather than hiding. */}
             {!isGuest && <DeleteMyData blocked={isOwner} />}
-
-            {/* In Apple Settings, Sign Out is also at the very bottom of Apple ID */}
-            <div className="pt-2">
-              <div className="overflow-hidden card-elevated">
-                <button
-                  type="button"
-                  onClick={() => void handleSignOut()}
-                  className="flex w-full items-center justify-center gap-2 px-4 py-3.5 text-[15px] font-medium text-destructive transition-colors hover:bg-destructive/10 active:bg-destructive/15"
-                >
-                  <LogOut className="size-4" />
-                  {isGuest ? "Leave Demo Mode" : "Log Out"}
-                </button>
-              </div>
-            </div>
+            {/* Log Out is the settings list's, at its foot; not repeated here. */}
           </div>
         )}
 
