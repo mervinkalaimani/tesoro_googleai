@@ -1295,7 +1295,7 @@ function DesktopShell({
       <div className="flex shrink-0 min-w-0 items-start justify-between gap-4 px-7 pb-4 pt-7">
         <div className="min-w-0 flex-1">
           {kicker.length > 0 && (
-            <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+            <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs font-medium text-primary">
               {kicker.map((part, i) => (
                 <span key={`${part}-${i}`} className="flex items-center gap-2">
                   {i > 0 && <span className="text-primary/40">·</span>}
@@ -1409,7 +1409,7 @@ function Panel({
       {title && (
         // Sticks to the top of the scrolling column; the next section's heading
         // takes over as this one's panel scrolls out.
-        <h3 className="sticky top-0 z-10 -mx-5 -mt-5 mb-3 rounded-t-3xl bg-background/30 backdrop-blur-md px-5 pb-2 pt-5 text-xs font-bold uppercase tracking-[0.18em] text-primary">
+        <h3 className="sticky top-0 z-10 -mx-5 -mt-5 mb-3 rounded-t-3xl bg-background/30 backdrop-blur-md px-5 pb-2 pt-5 text-[13px] font-semibold text-foreground">
           {title}
         </h3>
       )}
@@ -1454,12 +1454,7 @@ function Stat({
     >
       <p
         className={cn(
-          "truncate font-semibold uppercase text-muted-foreground",
-          uniform
-            ? "text-[10px] tracking-[0.08em]"
-            : narrow
-              ? "text-[10px] tracking-[0.04em]"
-              : "text-xs tracking-[0.14em]",
+          "truncate text-xs font-medium text-muted-foreground",
         )}
       >
         {label}
@@ -1570,7 +1565,7 @@ function PageSection({ title, children }: { title: string; children: ReactNode }
   return (
     <section className="min-w-0">
       <div className="mb-1 flex items-center gap-3">
-        <h3 className="text-xs font-bold uppercase tracking-[0.18em] text-primary">{title}</h3>
+        <h3 className="text-[13px] font-semibold text-foreground">{title}</h3>
         <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-border to-transparent" />
       </div>
       {children}
@@ -1611,7 +1606,7 @@ function InfoRow({
         stacked ? "" : "flex items-baseline justify-between gap-4",
       )}
     >
-      <span className="shrink-0 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+      <span className="shrink-0 text-xs font-medium text-muted-foreground">
         {label}
       </span>
       <span
@@ -2207,7 +2202,7 @@ function BoxesInline({ boxes }: { boxes: BoxSuggestions }) {
   if (!boxes.enabled) return null;
   return (
     <div className="card-elevated mt-3 p-2.5 [--frame-gap:0.625rem]">
-      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <Layers className="size-3.5" />
         Possible other boxes
       </p>
@@ -2239,7 +2234,7 @@ function MiniFact({
   if (value !== undefined ? !text : !children) return null;
   return (
     <div className="min-w-0">
-      <p className="truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+      <p className="truncate text-xs font-medium text-muted-foreground">
         {label}
       </p>
       <div
@@ -2306,7 +2301,7 @@ function CarPurchaseTab({
           <div className={cn("grid gap-6", partPaid && !rowsOnly ? "grid-cols-2" : "grid-cols-3")}>
             {!rowsOnly && showPurchase && (
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <p className="text-xs font-medium text-muted-foreground">
                   Paid
                 </p>
                 <p className="mt-1 truncate text-[13px] font-bold leading-tight text-foreground">
@@ -2319,7 +2314,7 @@ function CarPurchaseTab({
             )}
             {!rowsOnly && showPurchase && partPaid && (
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <p className="text-xs font-medium text-muted-foreground">
                   Balance
                 </p>
                 <p className="mt-1 truncate text-[13px] font-bold leading-tight text-foreground">
@@ -2329,7 +2324,7 @@ function CarPurchaseTab({
             )}
             {mrp > 0 && showPurchase && (
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <p className="text-xs font-medium text-muted-foreground">
                   MRP
                 </p>
                 <p className="mt-1 truncate text-[13px] font-bold leading-tight text-muted-foreground">
@@ -2339,7 +2334,7 @@ function CarPurchaseTab({
             )}
             {car.seller && showSeller && (
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <p className="text-xs font-medium text-muted-foreground">
                   Sold by
                 </p>
                 <div className="mt-1 truncate text-[13px] font-bold leading-tight text-primary">
@@ -2505,11 +2500,11 @@ function CarRecordTab({ car, onViewInCatalog }: { car: Diecast; onViewInCatalog:
       {copies.length > 1 && (
         <div className="pt-6">
           <div className="flex items-baseline justify-between gap-4 pb-1">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground">
               Purchased {copies.length} times
             </p>
             {lines.some((l) => l.n > 1) && (
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              <p className="text-xs font-medium text-muted-foreground">
                 Purchased multiple times
               </p>
             )}
@@ -3566,7 +3561,7 @@ function CatalogDetailsContent({
         <Panel className="col-span-full space-y-4">
           {colours.length > 1 && (
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              <p className="mb-2 text-xs font-medium text-muted-foreground">
                 Colours
               </p>
               <PickChips
@@ -3579,7 +3574,7 @@ function CatalogDetailsContent({
           )}
           {siblings.length > 1 && (
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              <p className="mb-2 text-xs font-medium text-muted-foreground">
                 Assortments
               </p>
               <PickChips
@@ -4102,7 +4097,7 @@ function PackContents({ packCarId }: { packCarId?: string | null }) {
     <div className="rounded-xl border border-primary/30 bg-primary/5 p-2.5 sm:p-3">
       <div>
         <div className="mb-2 flex items-baseline gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <h3 className="text-xs font-medium text-muted-foreground">
             What&rsquo;s inside
           </h3>
           <span className="text-xs font-medium tabular-nums text-muted-foreground">
