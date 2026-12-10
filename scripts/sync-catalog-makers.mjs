@@ -279,18 +279,29 @@ function newRow(c) {
     const i = name.search(new RegExp(`(?<![a-z])${m.replace(/[-]/g, "\\-")}(?![a-z])`, "i"));
     if (i >= 0 && i < at) [make, at] = [m, i];
   }
-  const model = make
-    ? (name
-        .slice(at + make.length)
-        .trim()
-        .split(" ")[0] ?? "")
-    : "";
+  // As the catalogue files them: model is the word after the make, variant
+  // the rest ("Nissan Skyline GT-R (R34) Kaido Works" → Skyline, GT-R (R34) Kaido Works).
+  const [model = "", ...rest] = make ? name.slice(at + make.length).trim().split(" ") : [];
+  const variant = rest.join(" ");
+  // The tuner named in the title is the series, spelt as the catalogue has it;
+  // series is part of the Car ID, so tuned cars don't crowd the plain ones.
+  const series =
+    [
+      [/kaido/i, "Kaido House"],
+      [/\bLB\b|liberty walk/i, "Liberty Walk"],
+      [/pandem/i, "Pandem"],
+      [/top secret/i, "Top Secret"],
+      [/veilside/i, "Veilside"],
+      [/\bHKS\b/i, "HKS"],
+    ].find(([re]) => re.test(name))?.[1] ?? "";
   const qube = /^(\d+)\s*-\s*QZ/i.exec(c.item);
   return {
     car_id: "",
     brand: qube ? "Qube Carz" : "Mini GT",
     make,
     model,
+    variant,
+    series,
     name,
     car_number: qube ? String(Number(qube[1])) : c.item.replace(/^MGT0*|-BL$/gi, ""),
     year: /\b(19[3-9]\d|20[0-3]\d)\b/.exec(name)?.[1] ?? null,
