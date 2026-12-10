@@ -175,6 +175,9 @@ type AppState = {
   /** The accent-coloured glow fixed behind the app. */
   showGlow: boolean;
   setShowGlow: (b: boolean) => void;
+  /** Makes and brands as their logos, or as their names. */
+  showLogos: boolean;
+  setShowLogos: (b: boolean) => void;
   /** When the home page shows the "Arriving soon" shelf. */
   arrivingSoon: ArrivingSoonPreference;
   setArrivingSoon: (p: ArrivingSoonPreference) => void;
@@ -298,6 +301,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [transitEtaDays, setTransitEtaDaysState] = useState(21);
   const [navAnimation, setNavAnimationState] = useState(true);
   const [showGlow, setShowGlowState] = useState(true);
+  const [showLogos, setShowLogosState] = useState(true);
   const [arrivingSoon, setArrivingSoonState] = useState<ArrivingSoonPreference>("auto");
   const [arrivingDays, setArrivingDaysState] = useState(ARRIVING_WINDOW_DEFAULT);
   const [releasedShelf, setReleasedShelfState] = useState<ReleasedPreference>("all");
@@ -342,6 +346,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTransitEtaDaysState(readLS<number>("dg.transitEta", 21));
     setNavAnimationState(readLS<boolean>("dg.navAnimation", true));
     setShowGlowState(readLS<boolean>("dg.showGlow", true));
+    setShowLogosState(readLS<boolean>("dg.showLogos", true));
     const storedArriving = readLS<unknown>("dg.arrivingSoon", "auto");
     setArrivingSoonState(isArrivingSoonPreference(storedArriving) ? storedArriving : "auto");
     const storedDays = readLS<unknown>("dg.arrivingDays", ARRIVING_WINDOW_DEFAULT);
@@ -537,6 +542,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     else document.documentElement.dataset.glow = "off";
   }, []);
 
+  const setShowLogos = useCallback((b: boolean) => {
+    setShowLogosState(b);
+    writeLS("dg.showLogos", b);
+  }, []);
+
   const setNavAnimation = useCallback((b: boolean) => {
     setNavAnimationState(b);
     writeLS("dg.navAnimation", b);
@@ -633,6 +643,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setNavAnimation,
       showGlow,
       setShowGlow,
+      showLogos,
+      setShowLogos,
       arrivingSoon,
       setArrivingSoon,
       arrivingDays,
@@ -671,6 +683,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setNavAnimation,
       showGlow,
       setShowGlow,
+      showLogos,
+      setShowLogos,
       arrivingSoon,
       setArrivingSoon,
       arrivingDays,

@@ -5,6 +5,8 @@ import { SellerAccounts } from "@/components/seller-accounts";
 import { ShelfCard } from "@/components/shelf-card";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { brandKey, logoMap, useBrandLogos, useMakeLogos } from "@/lib/brand-logos";
+import { Logo } from "@/components/logo";
 import {
   Boxes,
   Truck,
@@ -1312,7 +1314,7 @@ const TOP_OPTIONS: { value: TopKey; label: string }[] = [
   { value: "make", label: "Make" },
   { value: "model", label: "Model" },
   { value: "series", label: "Series" },
-  { value: "manufacturer", label: "Manufacturer" },
+  { value: "manufacturer", label: "Brand" },
   { value: "assortment", label: "Assortment" },
   { value: "seller", label: "Seller" },
 ];
@@ -1334,7 +1336,7 @@ const TOP_COLOURS = [
  * A part of the Top 5 bar's name and value, as much as fits whole: both, the value alone, or
  * nothing. What does not fit is taken out of the flow and hidden, where it can still be measured.
  */
-function SegmentLabel({ name, value }: { name: string; value: string }) {
+function SegmentLabel({ name, value, logo }: { name: string; value: string; logo?: string }) {
   const row = useRef<HTMLSpanElement>(null);
   const [fit, setFit] = useState<"both" | "value" | "none">("both");
   useEffect(() => {
@@ -1354,15 +1356,18 @@ function SegmentLabel({ name, value }: { name: string; value: string }) {
     };
     const ro = new ResizeObserver(measure);
     ro.observe(el);
+    ro.observe(n); // a logo settles its width once its mark is measured
     return () => ro.disconnect();
-  }, [name, value]);
+  }, [name, value, logo]);
   const gone = "absolute invisible";
   return (
     <span
       ref={row}
       className="relative hidden h-full w-full items-center gap-1.5 whitespace-nowrap px-3 text-sm sm:flex"
     >
-      <span className={fit === "both" ? "" : gone}>{name}</span>
+      <span className={`shrink-0 ${fit === "both" ? "" : gone}`}>
+        {logo ? <Logo src={logo} alt={name} h="26px" maxW="88px" /> : name}
+      </span>
       <span className={`font-semibold tabular-nums ${fit === "none" ? gone : ""}`}>{value}</span>
     </span>
   );
@@ -1433,6 +1438,21 @@ function TopTenGrid({
   );
 
   const label = TOP_OPTIONS.find((o) => o.value === key)!.label;
+  const makeLogos = useMakeLogos();
+  const brandLogos = useBrandLogos();
+  const { showLogos } = useApp();
+  const logos = useMemo(
+    () =>
+      !showLogos
+        ? null
+        : key === "make"
+          ? logoMap(makeLogos)
+          : key === "manufacturer"
+            ? logoMap(brandLogos)
+            : null,
+    [key, makeLogos, brandLogos, showLogos],
+  );
+  const logoOf = (name: string) => logos?.get(brandKey(name));
   // The bar is the five alone, filled edge to edge: each part is its share of
   // the top five, not of the whole collection.
   const topSum = items.reduce((s, it) => s + it.value, 0);
@@ -1515,7 +1535,7 @@ function TopTenGrid({
                     color: i < 2 ? "#fff" : "rgb(0 0 0 / 0.8)",
                   }}
                 >
-                  <SegmentLabel name={it.name} value={fmt(it.value)} />
+                  <SegmentLabel name={it.name} value={fmt(it.value)} logo={logoOf(it.name)} />
                 </button>
               ))}
             </div>
@@ -1536,7 +1556,11 @@ function TopTenGrid({
                     className="size-2 shrink-0 rounded-full"
                     style={{ background: TOP_COLOURS[i] }}
                   />
-                  <span className="truncate">{it.name}</span>
+                  {logoOf(it.name) ? (
+                    <Logo src={logoOf(it.name)!} alt={it.name} h="14px" maxW="64px" />
+                  ) : (
+                    <span className="truncate">{it.name}</span>
+                  )}
                   <span className="shrink-0 font-medium tabular-nums text-foreground">
                     {fmt(it.value)}
                   </span>

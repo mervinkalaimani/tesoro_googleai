@@ -238,6 +238,8 @@ export function SettingsPage() {
     accentColor,
     showGlow,
     setShowGlow,
+    showLogos,
+    setShowLogos,
     setAccentColor,
     hideInvestment,
     setHideInvestment,
@@ -706,6 +708,26 @@ export function SettingsPage() {
                     </div>
                   </div>
                   <Switch checked={showGlow} onCheckedChange={setShowGlow} />
+                </div>
+
+                <div className="flex items-center justify-between gap-3 p-4">
+                  <div className="min-w-0">
+                    <div className="text-[15px] font-medium text-foreground">Makes and brands</div>
+                    <div className="text-xs text-muted-foreground">
+                      Their logos, or their names, in a car's title and Home's Top 5.
+                    </div>
+                  </div>
+                  <div className="shrink-0 [&_.cycle-info]:hidden">
+                    <SegmentControl
+                      value={showLogos ? "logo" : "text"}
+                      onChange={(v) => setShowLogos(v === "logo")}
+                      options={[
+                        { value: "logo", label: "Logo" },
+                        { value: "text", label: "Text" },
+                      ]}
+                      className="h-9 text-sm sm:w-auto"
+                    />
+                  </div>
                 </div>
               </div>
             </div>

@@ -41,6 +41,8 @@ import { withCatalogId } from "@/lib/car-id";
 import type { Diecast } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { BlisterTile, CarOverlay } from "@/components/blister-tile";
+import { MakeTitle } from "@/components/make-title";
+import { Logo } from "@/components/logo";
 import { useCars, useCarsActions } from "@/lib/cars-store";
 import { useCatalog } from "@/lib/catalog-store";
 import { findCarImage } from "@/lib/car-image";
@@ -1087,6 +1089,7 @@ function CarPopupContent({
       <DesktopShell
         kicker={[]}
         title={title}
+        make={car.make}
         onClose={onClose}
         subtitle={<div className="mt-3">{pills}</div>}
         footerNote={<AddedBy car={car} />}
@@ -1190,7 +1193,7 @@ function CarPopupContent({
                       )}
                     >
                       <h2 className="min-w-0 pt-1 text-2xl font-bold leading-tight tracking-tight text-foreground">
-                        {title}
+                        <MakeTitle title={title} make={car.make} />
                       </h2>
                       <div className="flex shrink-0 items-center gap-2">{idButtons(true)}</div>
                     </div>
@@ -1262,6 +1265,7 @@ function CarPopupContent({
 function DesktopShell({
   kicker,
   title,
+  make,
   onClose,
   photo,
   chips,
@@ -1274,6 +1278,8 @@ function DesktopShell({
 }: {
   kicker: string[];
   title: string;
+  /** The car's make, to show its logo in the title. */
+  make?: string;
   onClose: () => void;
   photo: ReactNode;
   /** A line under the name, before the status chips. */
@@ -1304,8 +1310,14 @@ function DesktopShell({
               ))}
             </p>
           )}
-          <h2 className="mt-1.5 text-3xl font-bold leading-tight tracking-tight text-foreground">
-            {title}
+          {/* Level with the buttons beside it; the gap is only for a kicker above. */}
+          <h2
+            className={cn(
+              "text-3xl font-bold leading-tight tracking-tight text-foreground",
+              kicker.length > 0 && "mt-1.5",
+            )}
+          >
+            <MakeTitle title={title} make={make} />
           </h2>
           {subtitle}
           {chips && <div className="mt-3">{chips}</div>}
@@ -1452,13 +1464,7 @@ function Stat({
         className,
       )}
     >
-      <p
-        className={cn(
-          "truncate text-xs font-medium text-muted-foreground",
-        )}
-      >
-        {label}
-      </p>
+      <p className={cn("truncate text-xs font-medium text-muted-foreground")}>{label}</p>
       <p
         className={cn(
           uniform ? "mt-0.5" : "mt-1",
@@ -1509,34 +1515,35 @@ function PhoneFacts({
         // Number is always drawn (as "-" when empty) so the Brand cell keeps its size.
         const items = row.items.filter(([l, v]) => l === "Number" || (v || "").trim());
         if (items.length === 0) return null;
+        const logoOf = (label: string, v: string | null | undefined) =>
+          label === "Brand"
+            ? logos.find((l) => l.brand === brandKey(v || ""))?.image_url
+            : undefined;
         return (
           // The cells share the row between them, so a fact that is missing
           // leaves no hole: the ones that are there simply grow into it.
           <div
             key={i}
             className="grid divide-x divide-border/60"
-            style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+            // A logo takes twice a fact's share of the row: a wide wordmark needs the width to stand tall.
+            style={{
+              gridTemplateColumns: items
+                .map(([l, v]) => (logoOf(l, v) ? "minmax(0, 2fr)" : "minmax(0, 1fr)"))
+                .join(" "),
+            }}
           >
             {items.map(([label, v]) => {
-              const logo =
-                label === "Brand"
-                  ? logos.find((l) => l.brand === brandKey(v || ""))?.image_url
-                  : null;
-              // A brand with a mark: the mark fills the card, centred, and
-              // whatever runs past the frame is cropped.
+              const logo = logoOf(label, v);
+              // A brand with a mark: the mark itself, as large as the card allows, centred.
               return logo ? (
                 <div
                   key={label}
                   title={(v || "").trim()}
                   // Only the top left is rounded: it is the frame's own corner, and the cell's other corners are
                   // joins with its neighbours.
-                  className="card-elevated relative min-h-14 min-w-0 overflow-hidden !rounded-none !rounded-tl-2xl"
+                  className="card-elevated relative grid min-h-14 min-w-0 place-items-center overflow-hidden !rounded-none !rounded-tl-2xl [container-type:size]"
                 >
-                  <img
-                    src={logo}
-                    alt={(v || "").trim()}
-                    className="absolute inset-0 size-full bg-transparent object-cover object-center"
-                  />
+                  <Logo src={logo} alt={(v || "").trim()} h="78cqh" maxW="90cqw" />
                 </div>
               ) : (
                 <Stat
@@ -1606,9 +1613,7 @@ function InfoRow({
         stacked ? "" : "flex items-baseline justify-between gap-4",
       )}
     >
-      <span className="shrink-0 text-xs font-medium text-muted-foreground">
-        {label}
-      </span>
+      <span className="shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
       <span
         className={cn(
           "block min-w-0 font-bold",
@@ -2234,9 +2239,7 @@ function MiniFact({
   if (value !== undefined ? !text : !children) return null;
   return (
     <div className="min-w-0">
-      <p className="truncate text-xs font-medium text-muted-foreground">
-        {label}
-      </p>
+      <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
       <div
         className={cn(
           "mt-1 min-w-0 truncate text-[13px] font-bold leading-tight",
@@ -2301,9 +2304,7 @@ function CarPurchaseTab({
           <div className={cn("grid gap-6", partPaid && !rowsOnly ? "grid-cols-2" : "grid-cols-3")}>
             {!rowsOnly && showPurchase && (
               <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Paid
-                </p>
+                <p className="text-xs font-medium text-muted-foreground">Paid</p>
                 <p className="mt-1 truncate text-[13px] font-bold leading-tight text-foreground">
                   {unpaid ? "Pending" : inrFull(partPaid ? paidSoFar : spent)}
                 </p>
@@ -2314,9 +2315,7 @@ function CarPurchaseTab({
             )}
             {!rowsOnly && showPurchase && partPaid && (
               <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Balance
-                </p>
+                <p className="text-xs font-medium text-muted-foreground">Balance</p>
                 <p className="mt-1 truncate text-[13px] font-bold leading-tight text-foreground">
                   {inrFull(owed)}
                 </p>
@@ -2324,9 +2323,7 @@ function CarPurchaseTab({
             )}
             {mrp > 0 && showPurchase && (
               <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">
-                  MRP
-                </p>
+                <p className="text-xs font-medium text-muted-foreground">MRP</p>
                 <p className="mt-1 truncate text-[13px] font-bold leading-tight text-muted-foreground">
                   {inrFull(mrp)}
                 </p>
@@ -2334,9 +2331,7 @@ function CarPurchaseTab({
             )}
             {car.seller && showSeller && (
               <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Sold by
-                </p>
+                <p className="text-xs font-medium text-muted-foreground">Sold by</p>
                 <div className="mt-1 truncate text-[13px] font-bold leading-tight text-primary">
                   <LinkValue
                     value={car.seller}
@@ -2504,9 +2499,7 @@ function CarRecordTab({ car, onViewInCatalog }: { car: Diecast; onViewInCatalog:
               Purchased {copies.length} times
             </p>
             {lines.some((l) => l.n > 1) && (
-              <p className="text-xs font-medium text-muted-foreground">
-                Purchased multiple times
-              </p>
+              <p className="text-xs font-medium text-muted-foreground">Purchased multiple times</p>
             )}
           </div>
 
@@ -3561,9 +3554,7 @@ function CatalogDetailsContent({
         <Panel className="col-span-full space-y-4">
           {colours.length > 1 && (
             <div>
-              <p className="mb-2 text-xs font-medium text-muted-foreground">
-                Colours
-              </p>
+              <p className="mb-2 text-xs font-medium text-muted-foreground">Colours</p>
               <PickChips
                 stacked
                 value={colour}
@@ -3574,9 +3565,7 @@ function CatalogDetailsContent({
           )}
           {siblings.length > 1 && (
             <div>
-              <p className="mb-2 text-xs font-medium text-muted-foreground">
-                Assortments
-              </p>
+              <p className="mb-2 text-xs font-medium text-muted-foreground">Assortments</p>
               <PickChips
                 stacked
                 value={shownId}
@@ -3730,6 +3719,7 @@ function CatalogDetailsContent({
         <DesktopShell
           kicker={[]}
           title={title}
+          make={shownCar.make}
           onClose={onClose}
           subtitle={<div className="mt-3">{pills}</div>}
           headerAction={
@@ -3912,7 +3902,9 @@ function CatalogDetailsContent({
                 >
                   <div className="relative space-y-3">
                     <div className="min-w-0 space-y-3">
-                      <h2 className="text-2xl font-bold tracking-tight text-foreground">{title}</h2>
+                      <h2 className="text-2xl font-bold tracking-tight text-foreground">
+                        <MakeTitle title={title} make={shownCar.make} />
+                      </h2>
                       {pills}
                     </div>
 
@@ -4097,9 +4089,7 @@ function PackContents({ packCarId }: { packCarId?: string | null }) {
     <div className="rounded-xl border border-primary/30 bg-primary/5 p-2.5 sm:p-3">
       <div>
         <div className="mb-2 flex items-baseline gap-2">
-          <h3 className="text-xs font-medium text-muted-foreground">
-            What&rsquo;s inside
-          </h3>
+          <h3 className="text-xs font-medium text-muted-foreground">What&rsquo;s inside</h3>
           <span className="text-xs font-medium tabular-nums text-muted-foreground">
             {count} car{count === 1 ? "" : "s"}
           </span>
