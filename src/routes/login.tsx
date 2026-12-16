@@ -281,9 +281,7 @@ function LoginPage() {
       return;
     }
     // Deliberately unconditional: never reveal whether an address is registered.
-    setNotice(
-      `If an account exists for ${resetEmail.trim()}, a reset link is on its way. Check your inbox and spam folder.`,
-    );
+    window.location.assign(`/reset-password?email=${encodeURIComponent(resetEmail.trim())}`);
   }
 
   const errorBox = error ? (

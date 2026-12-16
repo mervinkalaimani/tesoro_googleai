@@ -284,7 +284,7 @@ export async function uploadLogoFromUrl(
 
 /** The storage path inside a public URL, or null if it is someone else's link. */
 export function pathFromPublicUrl(url: string, bucket = CAR_PHOTOS_BUCKET): string | null {
-  const marker = `/storage/v1/object/public/${bucket}/`;
+  const marker = `/files/${bucket}/`;
   const i = (url || "").indexOf(marker);
   return i === -1 ? null : url.slice(i + marker.length);
 }

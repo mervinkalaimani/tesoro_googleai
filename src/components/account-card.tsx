@@ -65,6 +65,7 @@ export function AccountCard() {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [current, setCurrent] = useState("");
   const [pwBusy, setPwBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -155,7 +156,7 @@ export function AccountCard() {
       return;
     }
     setPwBusy(true);
-    const res = await updatePassword(password);
+    const res = await updatePassword(password, current);
     setPwBusy(false);
     if (!res.ok) {
       toast.error("Could not change it", { description: res.error });
@@ -163,6 +164,7 @@ export function AccountCard() {
     }
     setPassword("");
     setConfirm("");
+    setCurrent("");
     toast.success("Password changed");
   };
 
@@ -176,7 +178,8 @@ export function AccountCard() {
       toast.error("Could not send it", { description: res.error });
       return;
     }
-    toast.success(`A reset link is on its way to ${email}`);
+    toast.success(`A reset code is on its way to ${email}`);
+    window.location.assign(`/reset-password?email=${encodeURIComponent(email)}`);
   };
 
   if (isGuest) {
@@ -318,6 +321,16 @@ export function AccountCard() {
           Password
         </h2>
         <IosGroup>
+          <IosRow label="Current password">
+            <IosInput
+              label="Current password"
+              type="password"
+              value={current}
+              onChange={setCurrent}
+              autoComplete="current-password"
+              placeholder="Your password today"
+            />
+          </IosRow>
           <IosRow label="New password">
             <IosInput
               label="New password"
@@ -351,7 +364,7 @@ export function AccountCard() {
             onClick={() => void emailLink()}
           >
             <Mail className="size-3.5" />
-            Email me a reset link instead
+            Email me a reset code instead
           </Button>
           <Button
             type="button"

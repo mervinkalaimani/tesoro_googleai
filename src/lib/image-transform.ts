@@ -28,9 +28,10 @@ export function transformImageUrl(
   if (!url) return "";
 
   try {
+    if (url.startsWith("/files/")) return url;
     const parsed = new URL(url);
 
-    // Only transform our own Supabase images
+    // Only our own Supabase images; /files/ (R2) has no resizer in front of it yet.
     if (!parsed.hostname.endsWith(".supabase.co")) return url;
     if (!parsed.pathname.includes("/storage/v1/object/public/")) return url;
 

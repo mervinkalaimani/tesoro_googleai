@@ -409,7 +409,7 @@ export async function fetchCarsFromSupabase(): Promise<Diecast[] | null> {
       }
 
       if (!data || data.length === 0) break;
-      allRows = allRows.concat(data as TesoroRawRow[]);
+      allRows = allRows.concat(data as unknown as TesoroRawRow[]);
       if (data.length < pageSize) break;
       page++;
     }

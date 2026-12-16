@@ -1,9 +1,10 @@
 # After every production release, file it in Notion: a Kanban card per commit
 # and a section on the Release Notes page.
 #
-# "Release" is a successful Production deployment — Vercel reports those back to
-# GitHub as deployment statuses. The range is everything since the last release
-# this workflow filed, remembered by the `notion-released` tag.
+# "Release" is a push to main. The site deploys to Cloudflare Workers from the
+# command line, which reports nothing back to GitHub, so the push is the signal.
+# The range is everything since the last release this workflow filed, remembered
+# by the `notion-released` tag.
 #
 # Setup (once): create a Notion internal integration, share the "Tesoro Project
 # Kanban" database and the "Tesoro — Release Notes" page with it, and save its
@@ -13,7 +14,8 @@
 name: Notion release notes
 
 on:
-  deployment_status:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -25,13 +27,9 @@ concurrency:
 
 jobs:
   file-release:
-    if: >
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.deployment_status.state == 'success' &&
-       github.event.deployment.environment == 'Production')
     runs-on: ubuntu-latest
     env:
-      RELEASE_SHA: ${{ github.event.deployment.sha || github.sha }}
+      RELEASE_SHA: ${{ github.sha }}
       # Secrets cannot be read in `if:`, so whether one exists is passed as env.
       HAS_NOTION_TOKEN: ${{ secrets.NOTION_TOKEN != '' }}
     steps:

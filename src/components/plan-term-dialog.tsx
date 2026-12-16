@@ -52,6 +52,8 @@ export function PlanTermDialog() {
   // Whether this deployment can take money at all. Asked once, on open, so the
   // buttons say what will actually happen rather than finding out afterwards.
   const [configured, setConfigured] = useState(false);
+  // What the server will add for a card, as the admin set it.
+  const [feePct, setFeePct] = useState(GATEWAY_FEE_PCT);
   // Two gates, and they answer different questions: whether the server can
   // take a card, and whether we are offering to. Either one closed means the
   // direct route is the only way, which is a route that always works.
@@ -59,7 +61,10 @@ export function PlanTermDialog() {
   const canPay = configured && offerCard.on;
 
   useEffect(() => {
-    void payConfig().then((c) => setConfigured(c.enabled));
+    void payConfig().then((c) => {
+      setConfigured(c.enabled);
+      setFeePct(c.feePct);
+    });
   }, []);
 
   useEffect(() => {
@@ -259,13 +264,13 @@ export function PlanTermDialog() {
                 ) : (
                   <CreditCard className="size-4" />
                 )}
-                {picked ? `Pay ${inrPriceFull(withGatewayFee(picked.price))}` : "Pay"}
+                {picked ? `Pay ${inrPriceFull(withGatewayFee(picked.price, feePct))}` : "Pay"}
               </Button>
               {/* Said before the press, not discovered on the receipt. */}
               <p className="text-center text-xs text-muted-foreground">
                 {picked
-                  ? `₹${picked.price.toLocaleString()} plus ${GATEWAY_FEE_PCT}% card fee. The plan switches on as soon as it clears.`
-                  : `Card payments add ${GATEWAY_FEE_PCT}%.`}
+                  ? `₹${picked.price.toLocaleString()} plus ${feePct}% card fee. The plan switches on as soon as it clears.`
+                  : `Card payments add ${feePct}%.`}
               </p>
             </>
           )}

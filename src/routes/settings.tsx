@@ -81,7 +81,6 @@ import { AdminPushCard } from "@/components/admin-push-card";
 import { FavouriteDetector } from "@/components/favourite-detector";
 import { IdRebuild } from "@/components/shipping-id-rebuild";
 import { OAuthProvidersCard } from "@/components/oauth-providers-card";
-import { SupabaseSyncCard } from "@/components/supabase-sync-card";
 import { WhatsNewList } from "@/components/whats-new";
 import { LATEST_BUILD } from "@/lib/whats-new";
 import { useAuth, fullName } from "@/lib/auth-store";
@@ -1539,9 +1538,11 @@ export function SettingsPage() {
               <div className="space-y-6">
                 <div className="space-y-1.5">
                   <div className="px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                    Supabase Synchronization
+                    Platform
                   </div>
-                  <SupabaseSyncCard />
+                  <div className="card-elevated p-4 text-sm text-muted-foreground">
+                    Database: Neon · Sign-in: Clerk · Photos: Cloudflare R2
+                  </div>
                 </div>
               </div>
             ) : (

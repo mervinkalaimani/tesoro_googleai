@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, CreditCard, Loader2, XCircle } from "lucide-react";
 
-import { payConfig } from "@/lib/pay-client";
+import { payConfig, resetPayConfig } from "@/lib/pay-client";
+import { IosGroup, IosInput, IosRow } from "@/components/ios-field";
 import { Switch } from "@/components/ui/switch";
-import { PAY_CARD_KEY, useDeploymentFlag } from "@/lib/deployment-settings";
+import { PAY_CARD_KEY, savePayFee, useDeploymentFlag } from "@/lib/deployment-settings";
 import { toast } from "sonner";
-import { GATEWAY_FEE_PCT } from "@/lib/tiers";
+import { MAX_GATEWAY_FEE_PCT } from "@/lib/tiers";
 import { cn } from "@/lib/utils";
 
 /**
@@ -20,15 +21,40 @@ import { cn } from "@/lib/utils";
  * "is it on", which until now could only be found out by trying to pay.
  */
 export function RazorpayCard() {
-  const [state, setState] = useState<{ enabled: boolean; keyId: string | null } | null>(null);
+  const [state, setState] = useState<{ enabled: boolean; keyId: string | null; feePct: number } | null>(null);
+  const [fee, setFee] = useState("");
   // Configured and offered are two different things. The keys answer the
   // first; this answers the second, and it is the one anybody can change
   // without a redeploy.
   const offered = useDeploymentFlag(PAY_CARD_KEY, true);
 
   useEffect(() => {
-    void payConfig().then(setState);
+    void payConfig().then((c) => {
+      setState(c);
+      setFee(String(c.feePct));
+    });
   }, []);
+
+  async function saveFee() {
+    if (!state || fee.trim() === String(state.feePct)) return;
+    const n = Number(fee.trim());
+    if (!Number.isFinite(n) || n < 0 || n > MAX_GATEWAY_FEE_PCT || fee.trim() === "") {
+      toast.error(`Enter a percentage from 0 to ${MAX_GATEWAY_FEE_PCT}`);
+      setFee(String(state.feePct));
+      return;
+    }
+    const pct = Math.round(n * 100) / 100;
+    const res = await savePayFee(pct);
+    if (res.error) {
+      toast.error("Could not save that", { description: res.error });
+      setFee(String(state.feePct));
+      return;
+    }
+    resetPayConfig();
+    setState({ ...state, feePct: pct });
+    setFee(String(pct));
+    toast.success(`Card fee is now ${pct}%`);
+  }
 
   const live = state?.keyId?.startsWith("rzp_live_") ?? false;
 
@@ -99,13 +125,24 @@ export function RazorpayCard() {
       ) : state.enabled ? (
         <>
           <dl className="grid gap-2 text-[13px] sm:grid-cols-2">
-            <Fact label="Key id">
-              {/* The public half. The secret is never sent anywhere a browser
-                  can reach, including this one. */}
-              <code className="text-[12px]">{state.keyId}</code>
-            </Fact>
-            <Fact label="Card fee added">{GATEWAY_FEE_PCT}% on top of the plan price</Fact>
           </dl>
+          <div onBlur={() => void saveFee()}>
+          <IosGroup>
+            <IosRow label="Card fee added (%)">
+              <IosInput
+                label="Card fee added, in percent"
+                inputMode="decimal"
+                value={fee}
+                onChange={setFee}
+                placeholder="2"
+              />
+            </IosRow>
+          </IosGroup>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Added on top of the plan price when someone pays by card, 0 to {MAX_GATEWAY_FEE_PCT}.
+            Saves when you leave the field.
+          </p>
           {!live && (
             <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-[12px]">
               Test keys take test cards only — a real card is declined. Swap{" "}
@@ -122,7 +159,7 @@ export function RazorpayCard() {
           </p>
           <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-[12px] text-muted-foreground">
             Set <code>RAZORPAY_KEY_ID</code>, <code>RAZORPAY_KEY_SECRET</code> and{" "}
-            <code>SUPABASE_SERVICE_ROLE_KEY</code> on the deployment, then redeploy. All three:
+            <code>DATABASE_URL</code> on the deployment, then redeploy. All three:
             granting a plan writes a row the paying account cannot write itself, so without the last
             one the money would be taken and nothing would happen.
           </p>

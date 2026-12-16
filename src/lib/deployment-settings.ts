@@ -57,15 +57,11 @@ const db = () => supabase as unknown as LooseClient;
 
 export async function fetchOAuthProviders(): Promise<OAuthProviders> {
   try {
-    const { data, error } = await db()
-      .from(TABLE)
-      .select("value")
-      .eq("key", OAUTH_KEY)
-      .maybeSingle();
-    // A missing row, a missing table and a refused read all mean the same thing
-    // here: not configured, which is not a reason to show a button that fails.
-    if (error || !data) return NO_PROVIDERS;
-    cached = coerce((data as { value?: unknown }).value);
+    // Through the server: this runs on the login page, before there is a token to read with.
+    const res = await fetch("/api/auth/providers");
+    // A failed read means not configured, which is not a reason to show a button that fails.
+    if (!res.ok) return NO_PROVIDERS;
+    cached = coerce(await res.json());
     return cached;
   } catch {
     return NO_PROVIDERS;
@@ -130,6 +126,16 @@ const toShopMode = (v: unknown): ShopMode =>
 
 /** Whether the card checkout is offered at all, keys or no keys. */
 export const PAY_CARD_KEY = "pay_card";
+
+/** The card fee, as a percentage on top of the plan price. The server reads it to charge. */
+export const PAY_FEE_KEY = "pay_fee_pct";
+
+export async function savePayFee(pct: number) {
+  const { error } = await db()
+    .from(TABLE)
+    .upsert({ key: PAY_FEE_KEY, value: pct, updated_at: new Date().toISOString() }, { onConflict: "key" });
+  return { error: error?.message };
+}
 
 /**
  * A deployment-wide boolean, read and written by key.

@@ -236,9 +236,20 @@ export function scansLeft(
  */
 export const GATEWAY_FEE_PCT = 2;
 
-/** A price with the card fee on it, in whole rupees. */
-export function withGatewayFee(rupees: number): number {
-  return Math.round(rupees * (1 + GATEWAY_FEE_PCT / 100));
+/** The most an admin can set the card fee to: a typo of 20 for 2 is caught, 200 is refused. */
+export const MAX_GATEWAY_FEE_PCT = 20;
+
+/** Whatever was stored or typed, as a usable percentage; the default when it is not one. */
+export function cleanFeePct(v: unknown): number {
+  const n = typeof v === "string" ? Number(v.trim()) : v;
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= MAX_GATEWAY_FEE_PCT
+    ? Math.round(n * 100) / 100
+    : GATEWAY_FEE_PCT;
+}
+
+/** A price with the card fee on it, in whole rupees. The fee is the admin's setting; 2 until set. */
+export function withGatewayFee(rupees: number, pct: number = GATEWAY_FEE_PCT): number {
+  return Math.round(rupees * (1 + pct / 100));
 }
 
 /**

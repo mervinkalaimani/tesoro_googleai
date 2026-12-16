@@ -77,6 +77,7 @@ export function castingDescription(c: CatalogCar): string {
 export function isPublishablePhoto(url: unknown): boolean {
   const u = clean(url);
   if (!u) return false;
+  if (u.startsWith("/files/")) return true;
   try {
     return new URL(u).hostname.endsWith(".supabase.co");
   } catch {

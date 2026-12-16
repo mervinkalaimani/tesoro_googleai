@@ -25,6 +25,7 @@ assert.equal(mayCopy("nonsense"), false);
 assert.equal(mayCopy("https://notwikimedia.org.example.com/x.jpg"), false);
 
 assert.equal(isOurs("https://matekrbcflojjooswoha.supabase.co/storage/v1/object/x.jpg"), true);
+assert.equal(isOurs("/files/car-photos/catalog/x.jpg"), true);
 assert.equal(isOurs("https://static.wikia.nocookie.net/x.jpg"), false);
 assert.equal(isOurs("https://evil-supabase.co/x.jpg"), false);
 

@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 
 import { authHeader } from "@/lib/api-auth";
-import type { PaidPlan } from "@/lib/tiers";
+import { GATEWAY_FEE_PCT, type PaidPlan } from "@/lib/tiers";
 
 /**
  * Paying for a plan, from the browser's side.
@@ -16,7 +16,7 @@ import type { PaidPlan } from "@/lib/tiers";
 
 const SCRIPT = "https://checkout.razorpay.com/v1/checkout.js";
 
-type Config = { enabled: boolean; keyId: string | null };
+type Config = { enabled: boolean; keyId: string | null; feePct: number };
 
 let cached: Config | null = null;
 
@@ -28,9 +28,14 @@ export async function payConfig(): Promise<Config> {
     cached = (await res.json()) as Config;
   } catch {
     // A deployment that cannot answer is one that cannot take money either.
-    cached = { enabled: false, keyId: null };
+    cached = { enabled: false, keyId: null, feePct: GATEWAY_FEE_PCT };
   }
   return cached;
+}
+
+/** Forget the answer, so the next ask sees a changed setting. */
+export function resetPayConfig() {
+  cached = null;
 }
 
 /** Razorpay's own script, loaded the first time somebody actually pays. */

@@ -7,8 +7,8 @@ export interface SupabaseConfig {
 }
 
 export const DEFAULT_SUPABASE_CONFIG: SupabaseConfig = {
-  url: "https://matekrbcflojjooswoha.supabase.co",
-  key: "sb_publishable_t8mahOsDrNTnt-YeFGkgTA_ugnPJrpu",
+  url: "",
+  key: "",
   tableName: "tesoro_raw",
 };
 

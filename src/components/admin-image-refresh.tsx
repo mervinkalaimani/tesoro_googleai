@@ -33,7 +33,7 @@ type Progress = {
 };
 
 const isUploadedPhoto = (url?: string) =>
-  Boolean(url && url.includes(`/storage/v1/object/public/${CAR_PHOTOS_BUCKET}/`));
+  Boolean(url && url.includes(`/files/${CAR_PHOTOS_BUCKET}/`));
 
 const lookupOf = (c: Diecast): CarImageLookup => ({
   make: c.make,

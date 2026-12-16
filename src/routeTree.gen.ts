@@ -31,6 +31,7 @@ import { Route as SellerRouteImport } from './routes/seller'
 import { Route as SellersRouteImport } from './routes/sellers'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SsoCallbackRouteImport } from './routes/sso-callback'
 import { Route as SubscriptionsRouteImport } from './routes/subscriptions'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
@@ -54,6 +55,9 @@ import { Route as SellerListingsRouteImport } from './routes/seller.listings'
 import { Route as SellerOrdersRouteImport } from './routes/seller.orders'
 import { Route as SellerSetupRouteImport } from './routes/seller.setup'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
+import { Route as ApiAuthAnonRpcRouteImport } from './routes/api/auth/anon-rpc'
+import { Route as ApiAuthProvidersRouteImport } from './routes/api/auth/providers'
+import { Route as ApiAuthSyncRouteImport } from './routes/api/auth/sync'
 import { Route as ApiPayConfigRouteImport } from './routes/api/pay/config'
 import { Route as ApiPayOrderRouteImport } from './routes/api/pay/order'
 import { Route as ApiPayVerifyRouteImport } from './routes/api/pay/verify'
@@ -62,6 +66,7 @@ import { Route as ApiPushDecideRouteImport } from './routes/api/push/decide'
 import { Route as ApiPushNewUserRouteImport } from './routes/api/push/new-user'
 import { Route as ApiPushTestRouteImport } from './routes/api/push/test'
 import { Route as ApiPushUpgradeRouteImport } from './routes/api/push/upgrade'
+import { Route as FilesBucketSplatRouteImport } from './routes/files/$bucket.$'
 import { Route as MarketBuyListingIdRouteImport } from './routes/market.buy.$listingId'
 import { Route as MarketEventEventIdRouteImport } from './routes/market.event.$eventId'
 import { Route as MarketItemItemIdRouteImport } from './routes/market.item.$itemId'
@@ -70,6 +75,7 @@ import { Route as MarketOrdersOrderIdRouteImport } from './routes/market.orders.
 import { Route as MarketStoreSellerIdRouteImport } from './routes/market.store.$sellerId'
 import { Route as SellerEventEventIdRouteImport } from './routes/seller.event.$eventId'
 import { Route as SellerListingListingIdRouteImport } from './routes/seller.listing.$listingId'
+import { Route as ApiFilesBucketSplatRouteImport } from './routes/api/files/$bucket.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -179,6 +185,11 @@ const SettingsRoute = SettingsRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SsoCallbackRoute = SsoCallbackRouteImport.update({
+  id: '/sso-callback',
+  path: '/sso-callback',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SubscriptionsRoute = SubscriptionsRouteImport.update({
@@ -299,6 +310,21 @@ const Char91DotmcpChar93InvokeToolToolRoute =
     path: '/.mcp/invoke-tool/$tool',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAuthAnonRpcRoute = ApiAuthAnonRpcRouteImport.update({
+  id: '/api/auth/anon-rpc',
+  path: '/api/auth/anon-rpc',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthProvidersRoute = ApiAuthProvidersRouteImport.update({
+  id: '/api/auth/providers',
+  path: '/api/auth/providers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthSyncRoute = ApiAuthSyncRouteImport.update({
+  id: '/api/auth/sync',
+  path: '/api/auth/sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPayConfigRoute = ApiPayConfigRouteImport.update({
   id: '/api/pay/config',
   path: '/api/pay/config',
@@ -337,6 +363,11 @@ const ApiPushTestRoute = ApiPushTestRouteImport.update({
 const ApiPushUpgradeRoute = ApiPushUpgradeRouteImport.update({
   id: '/api/push/upgrade',
   path: '/api/push/upgrade',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FilesBucketSplatRoute = FilesBucketSplatRouteImport.update({
+  id: '/files/$bucket/$',
+  path: '/files/$bucket/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MarketBuyListingIdRoute = MarketBuyListingIdRouteImport.update({
@@ -379,6 +410,11 @@ const SellerListingListingIdRoute = SellerListingListingIdRouteImport.update({
   path: '/listing/$listingId',
   getParentRoute: () => SellerRoute,
 } as any)
+const ApiFilesBucketSplatRoute = ApiFilesBucketSplatRouteImport.update({
+  id: '/api/files/$bucket/$',
+  path: '/api/files/$bucket/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -403,6 +439,7 @@ export interface FileRoutesByFullPath {
   '/sellers': typeof SellersRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/sso-callback': typeof SsoCallbackRoute
   '/subscriptions': typeof SubscriptionsRoute
   '/terms': typeof TermsRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
@@ -426,6 +463,9 @@ export interface FileRoutesByFullPath {
   '/market/': typeof MarketIndexRoute
   '/seller/': typeof SellerIndexRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/api/auth/anon-rpc': typeof ApiAuthAnonRpcRoute
+  '/api/auth/providers': typeof ApiAuthProvidersRoute
+  '/api/auth/sync': typeof ApiAuthSyncRoute
   '/api/pay/config': typeof ApiPayConfigRoute
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/verify': typeof ApiPayVerifyRoute
@@ -434,6 +474,7 @@ export interface FileRoutesByFullPath {
   '/api/push/new-user': typeof ApiPushNewUserRoute
   '/api/push/test': typeof ApiPushTestRoute
   '/api/push/upgrade': typeof ApiPushUpgradeRoute
+  '/files/$bucket/$': typeof FilesBucketSplatRoute
   '/market/buy/$listingId': typeof MarketBuyListingIdRoute
   '/market/event/$eventId': typeof MarketEventEventIdRoute
   '/market/item/$itemId': typeof MarketItemItemIdRoute
@@ -442,6 +483,7 @@ export interface FileRoutesByFullPath {
   '/seller/event/$eventId': typeof SellerEventEventIdRoute
   '/seller/listing/$listingId': typeof SellerListingListingIdRoute
   '/market/orders/': typeof MarketOrdersIndexRoute
+  '/api/files/$bucket/$': typeof ApiFilesBucketSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -464,6 +506,7 @@ export interface FileRoutesByTo {
   '/sellers': typeof SellersRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/sso-callback': typeof SsoCallbackRoute
   '/subscriptions': typeof SubscriptionsRoute
   '/terms': typeof TermsRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
@@ -487,6 +530,9 @@ export interface FileRoutesByTo {
   '/market': typeof MarketIndexRoute
   '/seller': typeof SellerIndexRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/api/auth/anon-rpc': typeof ApiAuthAnonRpcRoute
+  '/api/auth/providers': typeof ApiAuthProvidersRoute
+  '/api/auth/sync': typeof ApiAuthSyncRoute
   '/api/pay/config': typeof ApiPayConfigRoute
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/verify': typeof ApiPayVerifyRoute
@@ -495,6 +541,7 @@ export interface FileRoutesByTo {
   '/api/push/new-user': typeof ApiPushNewUserRoute
   '/api/push/test': typeof ApiPushTestRoute
   '/api/push/upgrade': typeof ApiPushUpgradeRoute
+  '/files/$bucket/$': typeof FilesBucketSplatRoute
   '/market/buy/$listingId': typeof MarketBuyListingIdRoute
   '/market/event/$eventId': typeof MarketEventEventIdRoute
   '/market/item/$itemId': typeof MarketItemItemIdRoute
@@ -503,6 +550,7 @@ export interface FileRoutesByTo {
   '/seller/event/$eventId': typeof SellerEventEventIdRoute
   '/seller/listing/$listingId': typeof SellerListingListingIdRoute
   '/market/orders': typeof MarketOrdersIndexRoute
+  '/api/files/$bucket/$': typeof ApiFilesBucketSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -528,6 +576,7 @@ export interface FileRoutesById {
   '/sellers': typeof SellersRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/sso-callback': typeof SsoCallbackRoute
   '/subscriptions': typeof SubscriptionsRoute
   '/terms': typeof TermsRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
@@ -551,6 +600,9 @@ export interface FileRoutesById {
   '/market/': typeof MarketIndexRoute
   '/seller/': typeof SellerIndexRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
+  '/api/auth/anon-rpc': typeof ApiAuthAnonRpcRoute
+  '/api/auth/providers': typeof ApiAuthProvidersRoute
+  '/api/auth/sync': typeof ApiAuthSyncRoute
   '/api/pay/config': typeof ApiPayConfigRoute
   '/api/pay/order': typeof ApiPayOrderRoute
   '/api/pay/verify': typeof ApiPayVerifyRoute
@@ -559,6 +611,7 @@ export interface FileRoutesById {
   '/api/push/new-user': typeof ApiPushNewUserRoute
   '/api/push/test': typeof ApiPushTestRoute
   '/api/push/upgrade': typeof ApiPushUpgradeRoute
+  '/files/$bucket/$': typeof FilesBucketSplatRoute
   '/market/buy/$listingId': typeof MarketBuyListingIdRoute
   '/market/event/$eventId': typeof MarketEventEventIdRoute
   '/market/item/$itemId': typeof MarketItemItemIdRoute
@@ -567,6 +620,7 @@ export interface FileRoutesById {
   '/seller/event/$eventId': typeof SellerEventEventIdRoute
   '/seller/listing/$listingId': typeof SellerListingListingIdRoute
   '/market/orders/': typeof MarketOrdersIndexRoute
+  '/api/files/$bucket/$': typeof ApiFilesBucketSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -593,6 +647,7 @@ export interface FileRouteTypes {
     | '/sellers'
     | '/settings'
     | '/sitemap.xml'
+    | '/sso-callback'
     | '/subscriptions'
     | '/terms'
     | '/.mcp/list-tools'
@@ -616,6 +671,9 @@ export interface FileRouteTypes {
     | '/market/'
     | '/seller/'
     | '/.mcp/invoke-tool/$tool'
+    | '/api/auth/anon-rpc'
+    | '/api/auth/providers'
+    | '/api/auth/sync'
     | '/api/pay/config'
     | '/api/pay/order'
     | '/api/pay/verify'
@@ -624,6 +682,7 @@ export interface FileRouteTypes {
     | '/api/push/new-user'
     | '/api/push/test'
     | '/api/push/upgrade'
+    | '/files/$bucket/$'
     | '/market/buy/$listingId'
     | '/market/event/$eventId'
     | '/market/item/$itemId'
@@ -632,6 +691,7 @@ export interface FileRouteTypes {
     | '/seller/event/$eventId'
     | '/seller/listing/$listingId'
     | '/market/orders/'
+    | '/api/files/$bucket/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -654,6 +714,7 @@ export interface FileRouteTypes {
     | '/sellers'
     | '/settings'
     | '/sitemap.xml'
+    | '/sso-callback'
     | '/subscriptions'
     | '/terms'
     | '/.mcp/list-tools'
@@ -677,6 +738,9 @@ export interface FileRouteTypes {
     | '/market'
     | '/seller'
     | '/.mcp/invoke-tool/$tool'
+    | '/api/auth/anon-rpc'
+    | '/api/auth/providers'
+    | '/api/auth/sync'
     | '/api/pay/config'
     | '/api/pay/order'
     | '/api/pay/verify'
@@ -685,6 +749,7 @@ export interface FileRouteTypes {
     | '/api/push/new-user'
     | '/api/push/test'
     | '/api/push/upgrade'
+    | '/files/$bucket/$'
     | '/market/buy/$listingId'
     | '/market/event/$eventId'
     | '/market/item/$itemId'
@@ -693,6 +758,7 @@ export interface FileRouteTypes {
     | '/seller/event/$eventId'
     | '/seller/listing/$listingId'
     | '/market/orders'
+    | '/api/files/$bucket/$'
   id:
     | '__root__'
     | '/'
@@ -717,6 +783,7 @@ export interface FileRouteTypes {
     | '/sellers'
     | '/settings'
     | '/sitemap.xml'
+    | '/sso-callback'
     | '/subscriptions'
     | '/terms'
     | '/.mcp/list-tools'
@@ -740,6 +807,9 @@ export interface FileRouteTypes {
     | '/market/'
     | '/seller/'
     | '/.mcp/invoke-tool/$tool'
+    | '/api/auth/anon-rpc'
+    | '/api/auth/providers'
+    | '/api/auth/sync'
     | '/api/pay/config'
     | '/api/pay/order'
     | '/api/pay/verify'
@@ -748,6 +818,7 @@ export interface FileRouteTypes {
     | '/api/push/new-user'
     | '/api/push/test'
     | '/api/push/upgrade'
+    | '/files/$bucket/$'
     | '/market/buy/$listingId'
     | '/market/event/$eventId'
     | '/market/item/$itemId'
@@ -756,6 +827,7 @@ export interface FileRouteTypes {
     | '/seller/event/$eventId'
     | '/seller/listing/$listingId'
     | '/market/orders/'
+    | '/api/files/$bucket/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -781,6 +853,7 @@ export interface RootRouteChildren {
   SellersRoute: typeof SellersRoute
   SettingsRoute: typeof SettingsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  SsoCallbackRoute: typeof SsoCallbackRoute
   SubscriptionsRoute: typeof SubscriptionsRoute
   TermsRoute: typeof TermsRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
@@ -794,6 +867,9 @@ export interface RootRouteChildren {
   ApiSyncImagesRoute: typeof ApiSyncImagesRoute
   CatalogCarIdRoute: typeof CatalogCarIdRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
+  ApiAuthAnonRpcRoute: typeof ApiAuthAnonRpcRoute
+  ApiAuthProvidersRoute: typeof ApiAuthProvidersRoute
+  ApiAuthSyncRoute: typeof ApiAuthSyncRoute
   ApiPayConfigRoute: typeof ApiPayConfigRoute
   ApiPayOrderRoute: typeof ApiPayOrderRoute
   ApiPayVerifyRoute: typeof ApiPayVerifyRoute
@@ -802,6 +878,8 @@ export interface RootRouteChildren {
   ApiPushNewUserRoute: typeof ApiPushNewUserRoute
   ApiPushTestRoute: typeof ApiPushTestRoute
   ApiPushUpgradeRoute: typeof ApiPushUpgradeRoute
+  FilesBucketSplatRoute: typeof FilesBucketSplatRoute
+  ApiFilesBucketSplatRoute: typeof ApiFilesBucketSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -958,6 +1036,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sso-callback': {
+      id: '/sso-callback'
+      path: '/sso-callback'
+      fullPath: '/sso-callback'
+      preLoaderRoute: typeof SsoCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/subscriptions': {
@@ -1121,6 +1206,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/anon-rpc': {
+      id: '/api/auth/anon-rpc'
+      path: '/api/auth/anon-rpc'
+      fullPath: '/api/auth/anon-rpc'
+      preLoaderRoute: typeof ApiAuthAnonRpcRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/providers': {
+      id: '/api/auth/providers'
+      path: '/api/auth/providers'
+      fullPath: '/api/auth/providers'
+      preLoaderRoute: typeof ApiAuthProvidersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/sync': {
+      id: '/api/auth/sync'
+      path: '/api/auth/sync'
+      fullPath: '/api/auth/sync'
+      preLoaderRoute: typeof ApiAuthSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/pay/config': {
       id: '/api/pay/config'
       path: '/api/pay/config'
@@ -1175,6 +1281,13 @@ declare module '@tanstack/react-router' {
       path: '/api/push/upgrade'
       fullPath: '/api/push/upgrade'
       preLoaderRoute: typeof ApiPushUpgradeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/files/$bucket/$': {
+      id: '/files/$bucket/$'
+      path: '/files/$bucket/$'
+      fullPath: '/files/$bucket/$'
+      preLoaderRoute: typeof FilesBucketSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/market/buy/$listingId': {
@@ -1232,6 +1345,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/seller/listing/$listingId'
       preLoaderRoute: typeof SellerListingListingIdRouteImport
       parentRoute: typeof SellerRoute
+    }
+    '/api/files/$bucket/$': {
+      id: '/api/files/$bucket/$'
+      path: '/api/files/$bucket/$'
+      fullPath: '/api/files/$bucket/$'
+      preLoaderRoute: typeof ApiFilesBucketSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -1313,6 +1433,7 @@ const rootRouteChildren: RootRouteChildren = {
   SellersRoute: SellersRoute,
   SettingsRoute: SettingsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  SsoCallbackRoute: SsoCallbackRoute,
   SubscriptionsRoute: SubscriptionsRoute,
   TermsRoute: TermsRoute,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
@@ -1327,6 +1448,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSyncImagesRoute: ApiSyncImagesRoute,
   CatalogCarIdRoute: CatalogCarIdRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
+  ApiAuthAnonRpcRoute: ApiAuthAnonRpcRoute,
+  ApiAuthProvidersRoute: ApiAuthProvidersRoute,
+  ApiAuthSyncRoute: ApiAuthSyncRoute,
   ApiPayConfigRoute: ApiPayConfigRoute,
   ApiPayOrderRoute: ApiPayOrderRoute,
   ApiPayVerifyRoute: ApiPayVerifyRoute,
@@ -1335,6 +1459,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPushNewUserRoute: ApiPushNewUserRoute,
   ApiPushTestRoute: ApiPushTestRoute,
   ApiPushUpgradeRoute: ApiPushUpgradeRoute,
+  FilesBucketSplatRoute: FilesBucketSplatRoute,
+  ApiFilesBucketSplatRoute: ApiFilesBucketSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

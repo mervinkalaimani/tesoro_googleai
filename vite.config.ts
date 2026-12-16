@@ -1,27 +1,8 @@
-// Nitro's preset decides the shape of the build. "node-server" writes
-// .output/server/index.mjs — a standalone Node server, which is what a
-// containerized Cloud Run deployment needs and what `npm start` runs.
-//
-// Vercel needs .vercel/output instead, so forcing node-server there produced a
-// build that succeeded and left Vercel with nothing it could serve. Name the
-// preset explicitly rather than relying on auto-detection: the nitro plugin
-// inside @lovable.dev/vite-tanstack-config defaults to cloudflare, not to the
-// host it happens to be running on.
+// Nitro's preset decides the shape of the build. Cloudflare Workers is where the
+// app is hosted; set NITRO_PRESET=node-server for a standalone Node server
+// (`npm start`), or Vercel's own environment picks "vercel".
 process.env.NITRO_PRESET =
-  process.env.NITRO_PRESET || (process.env.VERCEL ? "vercel" : "node-server");
-
-// Ensure Supabase points to the correct user project (matekrbcflojjooswoha) with matching publishable key
-if (
-  !process.env.VITE_SUPABASE_URL ||
-  process.env.VITE_SUPABASE_URL.includes("pllpyzsfuhpsmqbxgarw")
-) {
-  process.env.VITE_SUPABASE_URL = "https://matekrbcflojjooswoha.supabase.co";
-  process.env.SUPABASE_URL = "https://matekrbcflojjooswoha.supabase.co";
-  process.env.VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_t8mahOsDrNTnt-YeFGkgTA_ugnPJrpu";
-  process.env.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_t8mahOsDrNTnt-YeFGkgTA_ugnPJrpu";
-  process.env.VITE_SUPABASE_PROJECT_ID = "matekrbcflojjooswoha";
-  process.env.SUPABASE_PROJECT_ID = "matekrbcflojjooswoha";
-}
+  process.env.NITRO_PRESET || (process.env.VERCEL ? "vercel" : "cloudflare_module");
 
 // The version shown at the foot of Settings. Notion is the source of truth —
 // the newest "Phase" on the Tesoro Project Kanban (v0.7 Active Dev -> 0.7.0) —
@@ -98,16 +79,34 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  // Cast: the wrapper's nitro type is narrower than Nitro's own options.
   nitro: {
     alias: {
       "react/jsx-dev-runtime": jsxDevShim,
     },
-  },
+    cloudflare: { deployConfig: true, nodeCompat: true },
+    experimental: { tasks: true },
+    tasks: { "cars:promote": { handler: path.resolve("./src/tasks/promote-staged-cars.ts") } },
+    // Replaces the pg_cron job tesoro-promote-staged-cars.
+    scheduledTasks: { "*/10 * * * *": ["cars:promote"] },
+  } as never,
   vite: {
     server: {
       host: "0.0.0.0",
       port: 3000,
     },
-    plugins: [withNativeRoot(mcpPlugin())],
+    plugins: [
+      withNativeRoot(mcpPlugin()),
+      // clerk-js touches browser globals when imported, which crashes the Worker: give every
+      // build except the browser's an empty stand-in. (A Nitro alias would hit the browser too.)
+      {
+        name: "clerk-js-server-stub",
+        enforce: "pre",
+        resolveId(id) {
+          if (id === "@clerk/clerk-js" && this.environment?.name !== "client")
+            return path.resolve("./src/lib/clerk-js-server-stub.ts");
+        },
+      } as Plugin,
+    ],
   },
 });

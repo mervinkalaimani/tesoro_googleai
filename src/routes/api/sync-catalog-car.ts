@@ -1,6 +1,4 @@
-import { softFetch } from "@/integrations/supabase/soften";
 import { createFileRoute } from "@tanstack/react-router";
-import { createClient } from "@supabase/supabase-js";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -39,17 +37,8 @@ interface SyncCatalogPayload {
 
 async function handler({ request }: { request: Request }) {
   try {
-    const SUPABASE_URL =
-      (process.env["SUPABASE_URL"] && !process.env["SUPABASE_URL"].includes("pllpyzsfuhpsmqbxgarw")
-        ? process.env["SUPABASE_URL"]
-        : null) || "https://matekrbcflojjooswoha.supabase.co";
-    const supabaseKey =
-      process.env["SUPABASE_SERVICE_ROLE_KEY"] ||
-      process.env["SUPABASE_PUBLISHABLE_KEY"] ||
-      process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
-      "sb_publishable_t8mahOsDrNTnt-YeFGkgTA_ugnPJrpu";
-
-    const client = createClient(SUPABASE_URL, supabaseKey, { global: { fetch: softFetch } });
+    const { serverSupabase } = await import("@/lib/supabase-server");
+    const client = serverSupabase();
 
     const body: SyncCatalogPayload = await request.json();
     const { catalog_id, catalog_car, source } = body;

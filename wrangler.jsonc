@@ -1,0 +1,14 @@
+{
+  // Nitro merges this into the Worker config it generates at build time.
+  "name": "viiv",
+  "compatibility_date": "2026-10-01",
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "viiv-files" }],
+  "routes": [
+    { "pattern": "viiv.si", "custom_domain": true },
+    { "pattern": "www.viiv.si", "custom_domain": true }
+  ],
+  "observability": { "enabled": true }
+  // Secrets (wrangler secret put …): DATABASE_URL, CLERK_SECRET_KEY, plus the
+  // existing GEMINI_*, OMNIROUTE_*, RAZORPAY_*, VAPID_* keys.
+  // Vars: VITE_CLERK_PUBLISHABLE_KEY is baked in at build time.
+}

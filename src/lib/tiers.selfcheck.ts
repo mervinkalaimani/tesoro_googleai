@@ -5,6 +5,7 @@ import {
   EXPIRY_WARNING_DAYS,
   TRIM_GRACE_DAYS,
   GATEWAY_FEE_PCT,
+  cleanFeePct,
   RECEIPT_GOOD_FOR_DAYS,
   receiptInDate,
   withGatewayFee,
@@ -319,3 +320,9 @@ assert.equal(planIncludes("plus", "pro"), false);
 assert.equal(planIncludes("free", "plus"), false);
 
 console.log("tiers selfcheck: ok");
+
+// The card fee is the admin's setting: a typed percentage is cleaned, and a custom one is used.
+assert.equal(cleanFeePct("3.5"), 3.5);
+assert.equal(cleanFeePct(200), 2, "past the cap falls back to the default");
+assert.equal(cleanFeePct("abc"), 2);
+assert.equal(withGatewayFee(1000, 3), 1030);

@@ -1,6 +1,4 @@
-import { softFetch } from "@/integrations/supabase/soften";
 import { createFileRoute } from "@tanstack/react-router";
-import { createClient } from "@supabase/supabase-js";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -17,17 +15,8 @@ async function handler({ request }: { request: Request }) {
       return json({ error: "Missing car_id", owners: [] }, 400);
     }
 
-    const SUPABASE_URL =
-      (process.env["SUPABASE_URL"] && !process.env["SUPABASE_URL"].includes("pllpyzsfuhpsmqbxgarw")
-        ? process.env["SUPABASE_URL"]
-        : null) || "https://matekrbcflojjooswoha.supabase.co";
-    const supabaseKey =
-      process.env["SUPABASE_SERVICE_ROLE_KEY"] ||
-      process.env["SUPABASE_PUBLISHABLE_KEY"] ||
-      process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
-      "sb_publishable_t8mahOsDrNTnt-YeFGkgTA_ugnPJrpu";
-
-    const client = createClient(SUPABASE_URL, supabaseKey, { global: { fetch: softFetch } });
+    const { serverSupabase } = await import("@/lib/supabase-server");
+    const client = serverSupabase();
     const cleanId = carId.trim();
     const make = url.searchParams.get("make")?.trim();
     const model = url.searchParams.get("model")?.trim();
@@ -48,7 +37,7 @@ async function handler({ request }: { request: Request }) {
         .ilike("Model", model);
       if (fallbackCars && fallbackCars.length > 0) {
         rawCars = brand
-          ? fallbackCars.filter((c) => !c.Brand || c.Brand.toLowerCase() === brand.toLowerCase())
+          ? fallbackCars.filter((c: { Brand?: string | null }) => !c.Brand || c.Brand.toLowerCase() === brand.toLowerCase())
           : fallbackCars;
       }
     }

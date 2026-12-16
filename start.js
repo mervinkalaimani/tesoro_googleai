@@ -12,18 +12,6 @@ try {
   // Ignore if already shimmed or unavailable
 }
 
-if (
-  !process.env.VITE_SUPABASE_URL ||
-  process.env.VITE_SUPABASE_URL.includes("pllpyzsfuhpsmqbxgarw")
-) {
-  process.env.VITE_SUPABASE_URL = "https://matekrbcflojjooswoha.supabase.co";
-  process.env.SUPABASE_URL = "https://matekrbcflojjooswoha.supabase.co";
-  process.env.VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_t8mahOsDrNTnt-YeFGkgTA_ugnPJrpu";
-  process.env.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_t8mahOsDrNTnt-YeFGkgTA_ugnPJrpu";
-  process.env.VITE_SUPABASE_PROJECT_ID = "matekrbcflojjooswoha";
-  process.env.SUPABASE_PROJECT_ID = "matekrbcflojjooswoha";
-}
-
 process.env.PORT = process.env.PORT || "3000";
 process.env.HOST = process.env.HOST || "0.0.0.0";
 process.env.NITRO_PORT = process.env.PORT;

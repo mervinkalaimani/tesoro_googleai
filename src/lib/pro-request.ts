@@ -13,7 +13,7 @@ import { TRIAL_DAYS, type PaidPlan } from "@/lib/tiers";
  * service role, and a deployment without that key still takes the request.
  *
  * That order is the whole fix. It used to be the other way round — the route
- * first — and without SUPABASE_SERVICE_ROLE_KEY the admin client is a stub with
+ * first — and without DATABASE_URL the admin client is a stub with
  * no `getUser` on it, so working out who was asking failed and every press came
  * back refused.
  */

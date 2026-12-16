@@ -24,6 +24,8 @@ export type MirrorOutcome = { status: "copied"; url: string } | { status: "skipp
 
 /** Already ours: a second copy of a copy helps nobody. */
 export function isOurs(url: string): boolean {
+  // /files/… is our own R2 bucket; .supabase.co is where the copies lived before.
+  if (url.startsWith("/files/")) return true;
   try {
     return new URL(url).hostname.endsWith(".supabase.co");
   } catch {

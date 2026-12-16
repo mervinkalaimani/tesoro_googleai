@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Boxes, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,28 +11,23 @@ export const Route = createFileRoute("/reset-password")({
 });
 
 /**
- * Where the emailed recovery link lands. Supabase turns the token in the URL
- * into a real session before this renders, so the only thing left to do is set
- * a new password — without this page the link would sign someone in and never
- * ask them for one.
+ * Where the emailed 6-digit code is entered. The code was sent by
+ * requestPasswordReset; with it and a new password the reset completes and
+ * signs the person in.
  */
 function ResetPasswordPage() {
-  const { status, updatePassword } = useAuth();
+  const { resetPassword } = useAuth();
   const navigate = useNavigate();
 
+  const [email] = useState(() =>
+    typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get("email") ?? ""),
+  );
+  const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-
-  // Give supabase-js a moment to read the token out of the URL before deciding
-  // the link was bad.
-  const [settled, setSettled] = useState(false);
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(true), 1500);
-    return () => clearTimeout(id);
-  }, []);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -48,18 +43,16 @@ function ResetPasswordPage() {
     }
 
     setBusy(true);
-    const res = await updatePassword(password);
+    const res = await resetPassword(email, code, password);
     setBusy(false);
 
     if (!res.ok) {
-      setError(res.error ?? "Could not update the password. Try the link again.");
+      setError(res.error ?? "Could not update the password. Request a new code.");
       return;
     }
     setDone(true);
     setTimeout(() => void navigate({ to: "/" }), 1600);
   }
-
-  const linkExpired = settled && status === "signed-out";
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
@@ -72,22 +65,28 @@ function ResetPasswordPage() {
             Choose a new password
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {linkExpired
-              ? "This reset link is no longer valid."
-              : "Set a password you'll use to sign in from now on."}
+            Enter the 6-digit code we emailed{email ? ` to ${email}` : ""}, then a new password.
           </p>
         </div>
 
-        {linkExpired ? (
-          <Button className="w-full" onClick={() => void navigate({ to: "/login" })}>
-            Back to sign in
-          </Button>
-        ) : done ? (
+        {done ? (
           <p className="rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-center text-sm text-foreground">
             Password updated. Taking you to your collection…
           </p>
         ) : (
           <form onSubmit={onSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="resetCode">Code</Label>
+              <Input
+                id="resetCode"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                required
+              />
+            </div>
+
             <div className="space-y-2">
               <Label htmlFor="newPassword">New password</Label>
               <Input

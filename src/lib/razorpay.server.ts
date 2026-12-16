@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { callerFrom, serverSupabase } from "@/lib/supabase-server";
-import { withGatewayFee } from "@/lib/tiers";
+import { cleanFeePct, withGatewayFee } from "@/lib/tiers";
 
 /**
  * Taking money, and turning it into a plan.
@@ -54,17 +54,31 @@ export function publicKeyId(): string | null {
  * would be taken and nothing would happen — the worst of the three outcomes.
  */
 export function payReady(): boolean {
-  return Boolean(keys() && process.env["SUPABASE_SERVICE_ROLE_KEY"]);
+  return Boolean(keys() && process.env["DATABASE_URL"]);
 }
 
 function notReady() {
   return json(
     {
       error:
-        "Payments are not set up on this deployment. Add RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and SUPABASE_SERVICE_ROLE_KEY, then redeploy.",
+        "Payments are not set up on this deployment. Add RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and DATABASE_URL, then redeploy.",
     },
     501,
   );
+}
+
+/** The card fee the admin has set, in percent; the default until they do. */
+export async function feePct(): Promise<number> {
+  try {
+    const { data } = await db()
+      .from("deployment_settings")
+      .select("value")
+      .eq("key", "pay_fee_pct")
+      .maybeSingle();
+    return cleanFeePct((data as { value?: unknown } | null)?.value);
+  } catch {
+    return cleanFeePct(undefined);
+  }
 }
 
 /** The server's own client. Writing a payment is not something a session may do. */
@@ -109,7 +123,7 @@ export async function createOrder(request: Request) {
   // The card fee goes on here, where the price is read — not in the browser,
   // which is not allowed to decide what anything costs. The screen shows the
   // same sum because it uses the same function.
-  const amount = Math.round(withGatewayFee(rupees) * 100);
+  const amount = Math.round(withGatewayFee(rupees, await feePct()) * 100);
   // Razorpay refuses anything under a rupee, and so should we rather than
   // handing them an error to render.
   if (amount < 100) return json({ error: "That plan costs too little to charge for." }, 400);

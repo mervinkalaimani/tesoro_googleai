@@ -23,14 +23,14 @@ export function json(body: unknown, status = 200) {
 
 /** Push needs VAPID keys to sign, and the service role to see past RLS. */
 export function pushReady() {
-  return Boolean(vapidConfig() && process.env["SUPABASE_SERVICE_ROLE_KEY"]);
+  return Boolean(vapidConfig() && process.env["DATABASE_URL"]);
 }
 
 const NOT_READY = () =>
   json(
     {
       error:
-        "Push notifications are not set up on this deployment. Add VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT and SUPABASE_SERVICE_ROLE_KEY, then redeploy.",
+        "Push notifications are not set up on this deployment. Add VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT and DATABASE_URL, then redeploy.",
     },
     501,
   );

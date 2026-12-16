@@ -8,8 +8,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { Session, User } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, type Session, type User } from "@/integrations/supabase/client";
+import { getClerk } from "@/lib/clerk";
 import { rememberProfile } from "@/lib/known-profiles";
 import { setUserIdPrefix } from "@/lib/car-id";
 import { clearAllDrafts } from "@/lib/form-draft";
@@ -131,7 +131,10 @@ type Ctx = {
   checkHandle: (handle: string) => Promise<boolean | null>;
   signInWithProvider: (provider: OAuthProvider) => Promise<AuthResult>;
   requestPasswordReset: (email: string) => Promise<AuthResult>;
-  updatePassword: (password: string) => Promise<AuthResult>;
+  /** Signed in: the current password is needed unless the account has none. */
+  updatePassword: (password: string, current?: string) => Promise<AuthResult>;
+  /** Finishes a reset started by requestPasswordReset, with the emailed code. */
+  resetPassword: (email: string, code: string, password: string) => Promise<AuthResult>;
   /** Demo session: bundled cars, no Supabase reads or writes at all. */
   isGuest: boolean;
   enterGuest: (kind?: DemoKind) => void;
@@ -160,63 +163,40 @@ const AuthCtx = createContext<Ctx | null>(null);
 function friendlyAuthError(message: string): string {
   const m = message.toLowerCase();
 
-  // The hosting plan's limits (egress, spend caps) are ours to fix, not the
-  // person's, and the raw text reads as if their account were in trouble.
   if (m.includes("service for this project is restricted") || m.includes("exceed_")) {
     return "Currently unavailable. Please try again later.";
   }
-
-  if (m.includes("rate limit") || m.includes("too many requests")) {
-    return "Supabase's built-in email service has hit its hourly limit. Turn off “Confirm email” in Supabase → Authentication → Sign In / Providers → Email, or wait an hour and try again.";
+  if (m.includes("too many") || m.includes("rate limit")) {
+    return "Too many attempts. Wait a minute and try again.";
   }
-  if (m.includes("email not confirmed")) {
-    return "This email hasn't been confirmed yet. Open the link Supabase sent you, or turn off “Confirm email” in the Supabase auth settings.";
-  }
-  if (m.includes("invalid login credentials")) {
+  if (
+    m.includes("password is incorrect") ||
+    m.includes("couldn't find your account") ||
+    m.includes("identifier is invalid") ||
+    m.includes("invalid login")
+  ) {
     return "That email or user ID and password don't match.";
   }
-  if (m.includes("already registered") || m.includes("already been registered")) {
+  if (m.includes("already exists") || m.includes("is taken") || m.includes("already registered")) {
     return "An account with this email already exists — sign in instead.";
   }
-  if (m.includes("signups not allowed") || m.includes("signup is disabled")) {
-    return "Sign-ups are disabled for this Supabase project.";
+  if (m.includes("data breach") || m.includes("pwned")) {
+    return "That password has appeared in a data breach. Choose a different one.";
   }
-  // Phone sign-in needs the Phone provider switched on and an SMS provider
-  // (Twilio and the rest) configured. Both are dashboard settings, so the error
-  // has to say where to go rather than reading as a typo by the user.
-  if (
-    m.includes("phone provider") ||
-    m.includes("unsupported phone provider") ||
-    m.includes("phone signin is disabled") ||
-    m.includes("phone logins are disabled") ||
-    m.includes("sms provider")
-  ) {
-    return "Phone sign-in isn't switched on for this project yet. Enable it in Supabase → Authentication → Sign In / Providers → Phone, and add your SMS provider credentials there.";
-  }
-  // Each OAuth provider has to be switched on and given its client credentials
-  // in the dashboard before the button can do anything.
-  if (m.includes("provider is not enabled") || m.includes("unsupported provider")) {
-    return "That sign-in provider isn't switched on for this project yet. Enable it in Supabase → Authentication → Sign In / Providers.";
-  }
-  if (m.includes("redirect") && (m.includes("not allowed") || m.includes("mismatch"))) {
-    return "This address isn't on the project's allowed redirect list. Add it in Supabase → Authentication → URL Configuration (and check Google Cloud Console Authorized Redirect URIs).";
-  }
-  if (m.includes("database error saving new user") || m.includes("database error")) {
-    return "Could not complete provider sign-in: an account with this email may already exist with another sign-in method, or the new user database trigger encountered an error.";
-  }
-  if (m.includes("bad_code_verifier") || m.includes("code_verifier")) {
-    return "The sign-in code verifier expired or did not match. Please try signing in again.";
-  }
-  if (m.includes("invalid phone")) {
-    return "That doesn't look like a valid phone number. Include the country code, e.g. +91 98765 43210.";
-  }
-  if (m.includes("token has expired") || m.includes("otp_expired")) {
-    return "That code has expired. Request a new one.";
-  }
-  if (m.includes("invalid token") || m.includes("token is invalid")) {
+  if (m.includes("incorrect code") || m.includes("code is incorrect") || m.includes("invalid code")) {
     return "That code isn't right. Check it and try again.";
   }
+  if (m.includes("expired")) return "That code has expired. Request a new one.";
+  if (m.includes("database error") || m.includes("already exists for")) {
+    return "Could not complete sign-in: an account with this email may already exist with another sign-in method.";
+  }
   return message;
+}
+
+/** Clerk throws `{ errors: [{ longMessage }] }`; anything else is a plain Error. */
+function clerkMessage(e: unknown): string {
+  const first = (e as { errors?: { longMessage?: string; message?: string }[] })?.errors?.[0];
+  return first?.longMessage || first?.message || (e as Error)?.message || "Something went wrong.";
 }
 
 /** PostgREST reports an unknown table/function as 42P01, or 404 via PGRST202. */
@@ -442,23 +422,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
 
-    // On mount, while the URL is still the one Supabase returned to.
+    // On mount, while the URL is still the one the provider returned to.
     captureOAuthError();
 
-    const searchParams = new URLSearchParams(window.location.search);
-    const authCode = searchParams.get("code");
-    const hasHashToken =
-      typeof window !== "undefined" && window.location.hash.includes("access_token");
-    const isOAuthPending = Boolean(authCode || hasHashToken);
-
-    // If returning from OAuth, ensure the splash/resolving state remains up
-    // so AuthGate does not instantly kick the visitor to /login before the token exchange finishes.
-    if (isOAuthPending) {
-      setResolving(true);
-    }
-
-    // Register the listener before the initial getSession so a token refreshed
-    // mid-flight is not missed.
+    // Fires once with the stored session (or null), then on every sign-in and
+    // sign-out, so there is no separate "read the session" step.
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
@@ -466,12 +434,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(nextSession);
 
       if (!nextSession?.user) {
-        // If an OAuth code or hash token is waiting to be processed, do not prematurely
-        // resolve to signed-out during the initial empty storage check.
-        if (isOAuthPending && !settledOnce.current) {
-          return;
-        }
-
         setProfile(null);
         setIsAdmin(false);
         loadedFor.current = null;
@@ -480,104 +442,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      /**
-       * A token refresh is not a sign-in.
-       *
-       * Supabase re-validates the session whenever the tab is looked at again,
-       * and every hour or so besides, and each time fires this listener with
-       * the same account. Going back to `resolving` for that put the splash up,
-       * which unmounts the whole app — and with it whatever dialog was open. A
-       * car half added in one tab was lost by glancing at another.
-       *
-       * So the splash is only for a session this provider has not settled yet,
-       * or one that belongs to somebody else. Otherwise the profile is
-       * refetched quietly underneath a screen that never goes away.
-       */
+      // The splash is only for a session this provider has not settled yet, or
+      // one that belongs to somebody else — see loadedFor above.
       const sameAccount = loadedFor.current === nextSession.user.id;
       if (!settledOnce.current || !sameAccount) setResolving(true);
 
-      // Supabase deadlocks if another supabase-js call is awaited inside this
-      // callback, so the profile fetch is deferred to a fresh task.
-      setTimeout(() => {
+      void loadProfile(nextSession.user.id).finally(() => {
         if (!active) return;
-        loadProfile(nextSession.user.id).finally(() => {
-          if (!active) return;
-          settledOnce.current = true;
-          setResolving(false);
-        });
-      }, 0);
+        settledOnce.current = true;
+        setResolving(false);
+      });
     });
-
-    (async () => {
-      // If returning with an OAuth code, explicitly exchange it for a session.
-      if (authCode) {
-        setResolving(true);
-        try {
-          const { data, error } = await supabase.auth.exchangeCodeForSession(authCode);
-          if (!active) return;
-
-          if (data?.session?.user) {
-            setSession(data.session);
-            const cleanUrl = window.location.pathname + (window.location.hash || "");
-            window.history.replaceState(null, "", cleanUrl);
-            await loadProfile(data.session.user.id);
-            settledOnce.current = true;
-            setResolving(false);
-            return;
-          }
-
-          if (error) {
-            console.warn(
-              "exchangeCodeForSession returned an error, checking active session:",
-              error,
-            );
-            // In case Supabase client internal initialize already exchanged it concurrently:
-            const { data: sessionData } = await supabase.auth.getSession();
-            if (sessionData?.session?.user) {
-              setSession(sessionData.session);
-              const cleanUrl = window.location.pathname + (window.location.hash || "");
-              window.history.replaceState(null, "", cleanUrl);
-              await loadProfile(sessionData.session.user.id);
-              settledOnce.current = true;
-              setResolving(false);
-              return;
-            }
-
-            try {
-              sessionStorage.setItem(OAUTH_ERROR_KEY, friendlyAuthError(error.message));
-            } catch {
-              /* ignore sessionStorage restriction */
-            }
-            window.history.replaceState(null, "", window.location.pathname);
-            settledOnce.current = true;
-            setResolving(false);
-            return;
-          }
-        } catch (err: unknown) {
-          console.error("Error exchanging code for session:", err);
-        }
-      }
-
-      // Standard session retrieval from storage
-      try {
-        const { data } = await supabase.auth.getSession();
-        if (!active) return;
-        setSession(data?.session ?? null);
-        if (!data?.session?.user) {
-          settledOnce.current = true;
-          setResolving(false);
-          return;
-        }
-        await loadProfile(data.session.user.id);
-      } catch (err: unknown) {
-        console.error("Error fetching session:", err);
-      } finally {
-        if (active) {
-          settledOnce.current = true;
-          setResolving(false);
-        }
-      }
-    })();
 
     return () => {
       active = false;
@@ -609,29 +484,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email = data as unknown as string;
     }
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return error ? { ok: false, error: friendlyAuthError(error.message) } : { ok: true };
+    try {
+      const clerk = await getClerk();
+      const res = await clerk.client!.signIn.create({ identifier: email, password });
+      if (res.status !== "complete") {
+        return { ok: false, error: `This account needs another sign-in step that isn't supported here (${res.status}).` };
+      }
+      await clerk.setActive({ session: res.createdSessionId });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: friendlyAuthError(clerkMessage(e)) };
+    }
   }, []);
 
   const signUp = useCallback(
     async (email: string, password: string, details: SignUpDetails): Promise<AuthResult> => {
       const phone = normalizePhone(details.phone ?? "");
-      const { error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/`,
-          // Read by the handle_new_user trigger to populate tesoro_users.
-          data: {
+      try {
+        const clerk = await getClerk();
+        const res = await clerk.client!.signUp.create({
+          emailAddress: email.trim(),
+          password,
+          firstName: details.firstName.trim(),
+          lastName: details.lastName.trim(),
+          // Read by /api/auth/sync when it creates the account, for the
+          // handle_new_user trigger to populate tesoro_users.
+          unsafeMetadata: {
             first_name: details.firstName.trim(),
             last_name: details.lastName.trim(),
             user_id: details.userId.trim().toLowerCase(),
             phone: phone ? `+${phone}` : "",
             dob: details.dob ?? "",
           },
-        },
-      });
-      return error ? { ok: false, error: friendlyAuthError(error.message) } : { ok: true };
+        });
+        if (res.status !== "complete") {
+          return { ok: false, error: "Could not finish creating the account. Try again." };
+        }
+        await clerk.setActive({ session: res.createdSessionId });
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: friendlyAuthError(clerkMessage(e)) };
+      }
     },
     [],
   );
@@ -655,71 +548,100 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return Boolean(data);
   }, []);
 
-  /**
-   * Hands off to the provider and never returns on success — the browser
-   * leaves the page. supabase-js picks the session out of the URL on the way
-   * back, so there is nothing to do here beyond reporting a refusal.
-   */
+  /** Hands off to Google and never returns on success — the browser leaves the page. */
   const signInWithProvider = useCallback(async (provider: OAuthProvider): Promise<AuthResult> => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: {
-        redirectTo: `${window.location.origin}/`,
-        queryParams:
-          provider === "google" ? { access_type: "offline", prompt: "select_account" } : undefined,
-      },
-    });
-    return error ? { ok: false, error: friendlyAuthError(error.message) } : { ok: true };
+    if (provider !== "google") {
+      return { ok: false, error: "That sign-in provider isn't switched on yet." };
+    }
+    try {
+      const clerk = await getClerk();
+      await clerk.client!.signIn.authenticateWithRedirect({
+        strategy: "oauth_google",
+        redirectUrl: `${window.location.origin}/sso-callback`,
+        redirectUrlComplete: `${window.location.origin}/`,
+      });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: friendlyAuthError(clerkMessage(e)) };
+    }
   }, []);
 
   /**
-   * Always reports success, even for an address with no account: telling a
-   * stranger which emails are registered is not worth the small convenience.
+   * Emails a 6-digit code (finished on /reset-password). Always reports
+   * success, even for an address with no account: telling a stranger which
+   * emails are registered is not worth the small convenience.
    */
   const requestPasswordReset = useCallback(async (email: string): Promise<AuthResult> => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
-    if (error && /rate limit|too many/i.test(error.message)) {
-      return { ok: false, error: friendlyAuthError(error.message) };
+    try {
+      const clerk = await getClerk();
+      await clerk.client!.signIn.create({
+        strategy: "reset_password_email_code",
+        identifier: email.trim(),
+      });
+    } catch (e) {
+      const m = clerkMessage(e);
+      if (/too many|rate limit/i.test(m)) return { ok: false, error: friendlyAuthError(m) };
     }
     return { ok: true };
   }, []);
 
-  const updatePassword = useCallback(async (password: string): Promise<AuthResult> => {
-    const { error } = await supabase.auth.updateUser({ password });
-    return error ? { ok: false, error: friendlyAuthError(error.message) } : { ok: true };
-  }, []);
-
-  const sendPhoneOtp = useCallback(async (phone: string): Promise<AuthResult> => {
-    const digits = normalizePhone(phone);
-    if (digits.length < 8) {
-      return { ok: false, error: "Enter your number with its country code, e.g. +91 98765 43210." };
-    }
-    const { error } = await supabase.auth.signInWithOtp({
-      phone: `+${digits}`,
-      // Sign-in only: a number nobody has registered must not quietly mint a
-      // brand-new, profile-less account.
-      options: { shouldCreateUser: false },
-    });
-    if (error) {
-      const m = error.message.toLowerCase();
-      if (m.includes("signups not allowed") || m.includes("user not found")) {
-        return { ok: false, error: "No account is registered with that number." };
+  const resetPassword = useCallback(
+    async (email: string, code: string, password: string): Promise<AuthResult> => {
+      try {
+        const clerk = await getClerk();
+        let attempt = clerk.client!.signIn;
+        if (attempt.status !== "needs_first_factor") {
+          return { ok: false, error: "That reset has expired. Request a new code." };
+        }
+        attempt = await attempt.attemptFirstFactor({ strategy: "reset_password_email_code", code: code.trim() });
+        if (attempt.status === "needs_new_password") {
+          attempt = await attempt.resetPassword({ password });
+        }
+        if (attempt.status !== "complete") {
+          return { ok: false, error: "Could not finish the reset. Request a new code." };
+        }
+        await clerk.setActive({ session: attempt.createdSessionId });
+        void email;
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: friendlyAuthError(clerkMessage(e)) };
       }
-      return { ok: false, error: friendlyAuthError(error.message) };
+    },
+    [],
+  );
+
+  const updatePassword = useCallback(async (password: string, current?: string): Promise<AuthResult> => {
+    try {
+      const clerk = await getClerk();
+      if (!clerk.user) return { ok: false, error: "Sign in first." };
+      await clerk.user.updatePassword({
+        newPassword: password,
+        ...(current ? { currentPassword: current } : {}),
+        signOutOfOtherSessions: false,
+      });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: friendlyAuthError(clerkMessage(e)) };
     }
-    return { ok: true };
   }, []);
 
-  const verifyPhoneOtp = useCallback(async (phone: string, token: string): Promise<AuthResult> => {
-    const { error } = await supabase.auth.verifyOtp({
-      phone: `+${normalizePhone(phone)}`,
-      token: token.trim(),
-      type: "sms",
-    });
-    return error ? { ok: false, error: friendlyAuthError(error.message) } : { ok: true };
-  }, []);
+  // Phone sign-in was never switched on (no SMS provider) and Clerk's phone
+  // strategy is off too; the signup form still collects the number.
+  const sendPhoneOtp = useCallback(
+    async (_phone: string): Promise<AuthResult> => ({
+      ok: false,
+      error: "Phone sign-in isn't available yet.",
+    }),
+    [],
+  );
+
+  const verifyPhoneOtp = useCallback(
+    async (_phone: string, _token: string): Promise<AuthResult> => ({
+      ok: false,
+      error: "Phone sign-in isn't available yet.",
+    }),
+    [],
+  );
 
   const signOut = useCallback(async () => {
     // Leaving Guest Mode is the same gesture, but there is no session to end.
@@ -789,6 +711,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInWithProvider,
       requestPasswordReset,
       updatePassword,
+      resetPassword,
       isGuest,
       enterGuest,
       sendPhoneOtp,
@@ -808,6 +731,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInWithProvider,
       requestPasswordReset,
       updatePassword,
+      resetPassword,
       isGuest,
       enterGuest,
       sendPhoneOtp,

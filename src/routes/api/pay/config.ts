@@ -9,9 +9,9 @@ export const Route = createFileRoute("/api/pay/config")({
   server: {
     handlers: {
       GET: async () => {
-        const { json, payReady, publicKeyId } = await import("@/lib/razorpay.server");
+        const { json, payReady, publicKeyId, feePct } = await import("@/lib/razorpay.server");
         const ready = payReady();
-        return json({ enabled: ready, keyId: ready ? publicKeyId() : null });
+        return json({ enabled: ready, keyId: ready ? publicKeyId() : null, feePct: await feePct() });
       },
     },
   },
