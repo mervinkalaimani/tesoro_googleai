@@ -1,8 +1,240 @@
 {
  "source": "https://minigt.tsm-models.com",
- "extractedAt": "2026-12-04T10:57:30.961Z",
- "count": 1447,
+ "extractedAt": "2026-12-18T00:16:04.625Z",
+ "count": 1464,
  "cars": [
+  {
+   "id": 2505,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2505",
+   "item": "MGT00934",
+   "marque": "007 Movie Car",
+   "status": "Pre-Order",
+   "title": "MGT00934 Land Rover Defender 110 Crew Cab Custom “Spectre” MINI GT proudly presents the Land Rover Defender 110 Crew Cab Custom “Spectre” from Spectre (2015), bringing one of the most rugged and angular vehicles from the James Bond film series to the MINI GT 007 Collection. In the film, James Bond pursues a group of heavily modified Land Rover Defenders through the snow-covered Austrian Alps in a ",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261217204156127.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/11b82d416b740aa0b693015850c67ab620261217204306911.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/f95a2e65b57ed1e6223496c82c2390ca20261217204306914.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/bf470c43b22ddc6994ca05cafd79aac920261217204306917.jpg"
+   ]
+  },
+  {
+   "id": 2504,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2504",
+   "item": "MGT00931",
+   "marque": "007 Movie Car",
+   "status": "Pre-Order",
+   "title": "MGT00931 Aston Martin DB5 \"No Time to Die\" MINI GT proudly presents the Aston Martin DB5 from No Time to Die (2021), bringing one of the most iconic vehicles in James Bond history back to the MINI GT 007 Collection. In the film, James Bond drives his legendary Aston Martin DB5 through the historic streets of Matera, Italy, with Madeleine Swann by his side. Pursued by Spectre agents, the classic Br",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261217203706003.JPG",
+    "https://minigt.tsm-models.com/upload/picfile_list/34faecb458dfc4e578467e5b7786e47b20261217203828481.JPG",
+    "https://minigt.tsm-models.com/upload/picfile_list/acdfc95917356eddf3dfb45d4093e56b20261217203828483.JPG",
+    "https://minigt.tsm-models.com/upload/picfile_list/3ba5d2b0843b5204beb3106cb7b7da6f20261217203828486.JPG"
+   ]
+  },
+  {
+   "id": 2503,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2503",
+   "item": "KHMG335",
+   "marque": "KAIDOHOUSE x MINI GT",
+   "status": "Pre-Order",
+   "title": "Subaru WRX STI Geometric V1",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261217202447891.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/6f31da9740cf83af7dee9f29a895a08320261217202556723.jpg"
+   ]
+  },
+  {
+   "id": 2501,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2501",
+   "item": "KHMG329",
+   "marque": "KAIDOHOUSE x MINI GT",
+   "status": "Pre-Order",
+   "title": "Nissan Skyline GT-R R34 Kaido Works (V2 Aero) RS V1",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261217201728004.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/c3134556da9c51cded9376855807755820261217201949117.jpg"
+   ]
+  },
+  {
+   "id": 2500,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2500",
+   "item": "KHMG316",
+   "marque": "KAIDOHOUSE x MINI GT",
+   "status": "Pre-Order",
+   "title": "Volkswagen T1 TAMIYA x KAIDO HOUSE \"Sand Scorcher\"",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261217201457655.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/591d25a9c86d6385ffd8aeb0fdb0e7a020261217201557004.jpg"
+   ]
+  },
+  {
+   "id": 2499,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2499",
+   "item": "MGT01458",
+   "marque": "BMW",
+   "status": "Pre-Order",
+   "title": "BMW M4 GT3 EVO #96 Turner Motorsport 2025 IMSA Long Beach",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261214052318791.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/07e09a1ed1ad5cf71f962844cdf090ca20261214052713298.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/eab3677c06136ce8e9dca1802fa34cb920261214052713300.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/eeab4512ee68992db98490c873b0657420261214052713302.jpg"
+   ]
+  },
+  {
+   "id": 2498,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2498",
+   "item": "MGT01457",
+   "marque": "Lamborghini",
+   "status": "Pre-Order",
+   "title": "Lamborghini Temerario GT3 #9 Pfaff Motorsports 2026 IMSA Sebring 12 Hrs",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261214052150798.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/91871bb5311fab877b8678c21eaf1ba820261214052216085.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/6ee168262d2c41a0f45ab7830543de7f20261214052216087.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/99fa350996af3c0ff518757b2556f43b20261214052216089.jpg"
+   ]
+  },
+  {
+   "id": 2497,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2497",
+   "item": "MGT01456",
+   "marque": "Acura",
+   "status": "Pre-Order",
+   "title": "Acura ARX-06 #60 Acura Meyer Shank Racing 2026 IMSA Daytona 24 Hrs",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261214051833686.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/2eb7dab0150d3588bd1682f5c22211d820261214051905061.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/c6a70350a501207eb8b62a1ef9a7b56720261214051905063.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/e83eff6f02534d1f8d4c9daf675735d320261214051905064.jpg"
+   ]
+  },
+  {
+   "id": 2496,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2496",
+   "item": "MGT01455",
+   "marque": "McLaren",
+   "status": "Pre-Order",
+   "title": "McLaren F1 GTR #24 Gulf Racing 1995 Le Mans 24 Hrs",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261214050437519.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/2312b2cedc83b741ec7a113100cd122620261214050719897.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/9ab17de8c151e4c901b19e2a997b384320261214050719899.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/7f3be130e555554cc7e778dab2f1ce8920261214050719900.jpg"
+   ]
+  },
+  {
+   "id": 2495,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2495",
+   "item": "MGT01454",
+   "marque": "Ford",
+   "status": "Pre-Order",
+   "title": "Ford Puma Rally1 #55 M-Sport Ford WRT 2026 Rally Monte-Carlo",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261214050106711.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/ccec92fea4f82cc8558d5b3005d9524d20261214050320694.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/80d2ba081e350ea6eff72404cd62b23520261214050320696.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/890de0e8b8f3baf02de11b5b5e7960b520261214050320698.jpg"
+   ]
+  },
+  {
+   "id": 2494,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2494",
+   "item": "MGT01453",
+   "marque": "Chevrolet",
+   "status": "Pre-Order",
+   "title": "Chevrolet Corvette #76 Greenwood Corvettes 1976 Le Mans 24 Hrs",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261214045509851.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/394d11b90d1dc4e21c111529ef22f35d20261214045809048.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/7e8ab2772ac7354eefeb41310d3a61a020261214045809050.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/f64ed720e8b4eb64838257952f43ecbb20261214045809051.jpg"
+   ]
+  },
+  {
+   "id": 2493,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2493",
+   "item": "MGT01467",
+   "marque": "Hyundai",
+   "status": "Pre-Order",
+   "title": "Hyundai STARIA Ambulance",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261214045037494.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/56e17f9c9a1fdf8516dcd11d4c6c836820261214045222133.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/b8c81e9eb16ded32502b1fd8433936db20261214045222135.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/2ca6a05d6f0ecaa471b3cf2f86e21bd420261214045222137.jpg"
+   ]
+  },
+  {
+   "id": 2492,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2492",
+   "item": "MGT01466",
+   "marque": "Hyundai",
+   "status": "Pre-Order",
+   "title": "Hyundai IONIQ 5 TAXI",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261214044649653.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/d3bab08fa086b3278abbc8047967fbe320261214044900914.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/a371f17981cb5f352169af5811f0426a20261214044900915.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/899c2d8cd0f84a8060a72f0dc2e4424a20261214044900916.jpg"
+   ]
+  },
+  {
+   "id": 2491,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2491",
+   "item": "MGT01465",
+   "marque": "Hyundai",
+   "status": "Pre-Order",
+   "title": "Hyundai PORTER Box Truck DHL",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261214044303130.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/66809607f321f8e00243866d389eeb2a20261214044508012.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/b8fe1bd84df31114ce270057f0856e7120261214044508013.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/5daa15f880b119340094aa37b5663b9020261214044508014.jpg"
+   ]
+  },
+  {
+   "id": 2490,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2490",
+   "item": "MGT01389",
+   "marque": "Nissan",
+   "status": "Pre-Order",
+   "title": "Nissan LB-Super Silhouette (S15) SILVIA #555 Fausto Racing 2025 TDGP w/ Trophy",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261214043800760.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/ad00cac66f2ead4af4fb4da692f0508320261214044120292.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/5d0b5eccaa95aca93d6470eb19e5d87d20261214044120293.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/2349f65d5a05269d5f6a17f48ff5f82b20261214044120295.jpg"
+   ]
+  },
+  {
+   "id": 2481,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2481",
+   "item": "MGT01255",
+   "marque": "Full Collection",
+   "status": "Pre-Order",
+   "title": "Dodge Charger \"Fast & Furious\" - Dominic Toretto",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/11/20261129231256855.JPG",
+    "https://minigt.tsm-models.com/upload/picfile_list/6f627629b1fa1b2cbf551894a19b541520261129231538234.JPG",
+    "https://minigt.tsm-models.com/upload/picfile_list/c3f7823a887623ddd88c047fb3b518a920261129231538235.JPG",
+    "https://minigt.tsm-models.com/upload/picfile_list/bb4b0bc57b9eab9abb3b6f43b4d1c66a20261129231538232.JPG"
+   ]
+  },
+  {
+   "id": 2480,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2480",
+   "item": "MGT01253",
+   "marque": "Honda",
+   "status": "Pre-Order",
+   "title": "Honda S2000 VeilSide Millenium \"The Fast and the Furious\" - Johnny Tran",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/11/20261129230608474.JPG",
+    "https://minigt.tsm-models.com/upload/picfile_list/0e4e50a3884ba4dca30fb242e8c15afe20261129230838283.JPG",
+    "https://minigt.tsm-models.com/upload/picfile_list/eccb3b7ad8e7270d796757e8373ab70a20261129230838285.JPG",
+    "https://minigt.tsm-models.com/upload/picfile_list/6b55c690563bb50808bd86f82d88bd8720261129230838287.JPG"
+   ]
+  },
   {
    "id": 2479,
    "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2479",
