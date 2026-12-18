@@ -3,49 +3,16 @@
  * as rows of cards tilted 30°, each row drifting the other way from the one above. On
  * a phone (LoginCarWall) the same wall runs across the top of the screen.
  *
- * Both use verified, photographed cars from the catalogue (blister cards, so the cards
- * stand upright). With no catalogue to hand (a first visit with the database
- * unreachable) they show coloured silhouettes rather than nothing.
+ * Both draw the same fixed 50 cars (LOGIN_WALL_CARS), in the same order for everyone,
+ * shipped with the app: the sign-in page reads nothing from the database to draw them.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { SplashMark } from "@/components/brand-mark";
-import type { CatalogCar } from "@/lib/catalog";
-import { useCatalog } from "@/lib/catalog-store";
+import { LOGIN_WALL_CARS } from "@/lib/login-wall-cars";
 import { cn } from "@/lib/utils";
 
-type Shown = { car: Pick<CatalogCar, "name" | "colour" | "image_url">; n: number };
-
-/** Used only when the catalogue could not be read (a first visit with the database down). */
-const STAND_INS: Shown["car"][] = [
-  ["Nissan Skyline GT-R", "Blue"],
-  ["Porsche 911 GT3", "White"],
-  ["Ford Mustang Boss 302", "Yellow"],
-  ["Lamborghini Huracán", "Orange"],
-  ["Toyota Supra", "Red"],
-  ["Mazda RX-7", "Silver"],
-  ["Honda NSX", "Black"],
-  ["Ferrari F40", "Red"],
-  ["Volkswagen Golf GTI", "Green"],
-  ["BMW M3", "Purple"],
-  ["Mercedes-Benz G-Class", "Black"],
-  ["Datsun 510", "Orange"],
-  ["Audi Quattro", "White"],
-  ["Lancia Delta Integrale", "Red"],
-  ["Mini Cooper", "Green"],
-  ["Chevrolet Camaro SS", "Yellow"],
-  ["Subaru Impreza WRX", "Blue"],
-  ["McLaren F1", "Silver"],
-].map(([name, colour]) => ({ name, colour, image_url: null }));
-
-/** Verified castings only (checked against the maker's site, or by an admin), with a photo. */
-function useShowcasePool() {
-  const { catalog } = useCatalog();
-  return useMemo(() => {
-    const verified = catalog.filter((c) => c.image_url && c.synced_at);
-    return verified.length ? verified : STAND_INS;
-  }, [catalog]);
-}
+type WallCar = (typeof LOGIN_WALL_CARS)[number];
 
 const BELT_CARS = 10;
 
@@ -54,22 +21,17 @@ const BELT_CARS = 10;
  * two copies end to end, so sliding it by half loops without a seam.
  */
 function CarBelts({ rows: count, card, top }: { rows: number; card: string; top: string }) {
-  const pool = useShowcasePool();
-  // Shuffled after mount: the shuffle (and the cached catalogue) would not match the server's render.
-  const [deck, setDeck] = useState<Shown["car"][]>([]);
-  useEffect(() => setDeck([...pool].sort(() => Math.random() - 0.5)), [pool]);
-
   // A photo that will not load takes its car off the wall, rather than leaving an outline.
   const [bad, setBad] = useState<ReadonlySet<string>>(new Set());
   const onBroken = (url: string) => setBad((prev) => new Set(prev).add(url));
 
   const rows = useMemo(() => {
-    const good = deck.filter((c) => !c.image_url || !bad.has(c.image_url));
+    const good = LOGIN_WALL_CARS.filter((c) => !bad.has(c.image_url));
     if (!good.length) return [];
     return Array.from({ length: count }, (_, r) =>
       Array.from({ length: BELT_CARS }, (_, i) => good[(r * BELT_CARS + i) % good.length]),
     );
-  }, [deck, bad, count]);
+  }, [bad, count]);
 
   return (
     <div
@@ -123,46 +85,6 @@ export function LoginShowcase({ className }: { className?: string }) {
   );
 }
 
-const HEX: Record<string, string> = {
-  red: "#d93a2f",
-  white: "#e9e9ee",
-  blue: "#2f6fd9",
-  black: "#3a3a40",
-  green: "#2f9d5b",
-  silver: "#aeb4bd",
-  yellow: "#f2c230",
-  orange: "#ef6413",
-  grey: "#80858f",
-  gray: "#80858f",
-  purple: "#7a4fd0",
-};
-
-/** A blister card with no photo: the car's shape in its colour, and its name. */
-function Silhouette({ name, colour }: { name: string; colour?: string }) {
-  const fill = HEX[(colour || "").toLowerCase().split(/[ /]/)[0]] ?? "#8b8f99";
-  return (
-    <div className="flex size-full flex-col justify-between bg-gradient-to-b from-white/12 to-white/[0.03] p-2">
-      <span className="line-clamp-2 text-[10px] font-semibold leading-tight text-white/70">
-        {name}
-      </span>
-      <svg viewBox="0 0 200 130" className="w-full">
-        <path
-          d="M20 98 L30 78 Q35 70 46 68 L76 64 L96 44 Q100 40 108 40 L134 40 Q142 40 148 48 L162 66 L176 72 Q186 76 186 90 L186 98 Z"
-          fill={fill}
-        />
-        <path
-          d="M92 48 L82 64 H124 L118 48 Z M128 48 L136 64 H154 L144 48 Z"
-          fill="rgba(255,255,255,.55)"
-        />
-        <circle cx="58" cy="100" r="14" fill="#111" />
-        <circle cx="58" cy="100" r="6" fill="#bfc3ca" />
-        <circle cx="152" cy="100" r="14" fill="#111" />
-        <circle cx="152" cy="100" r="6" fill="#bfc3ca" />
-      </svg>
-    </div>
-  );
-}
-
 /** The phone's version: the same wall across the top of the screen, fading out towards the form. */
 export function LoginCarWall({ className }: { className?: string }) {
   return (
@@ -179,15 +101,15 @@ export function LoginCarWall({ className }: { className?: string }) {
   );
 }
 
-function WallCard({ car, onBroken }: { car: Shown["car"]; onBroken: (url: string) => void }) {
-  const url = car.image_url;
+function WallCard({ car, onBroken }: { car: WallCar; onBroken: (url: string) => void }) {
   return (
     <div className="absolute inset-0 bg-[#1a1817]">
-      {url ? (
-        <img src={url} alt="" className="size-full object-cover" onError={() => onBroken(url)} />
-      ) : (
-        <Silhouette name={car.name} colour={car.colour} />
-      )}
+      <img
+        src={car.image_url}
+        alt=""
+        className="size-full object-cover"
+        onError={() => onBroken(car.image_url)}
+      />
     </div>
   );
 }

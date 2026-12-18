@@ -7,6 +7,7 @@ import React, {
   useCallback,
   useMemo,
 } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import {
   CatalogCar,
   fetchCatalogFromSupabase,
@@ -86,9 +87,12 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Not on the sign-in page: its car wall is a fixed list shipped with the app, and
+  // nothing else there needs 1,400 rows. The first page after it reads them.
+  const onLogin = useRouterState({ select: (r) => r.location.pathname }) === "/login";
   useEffect(() => {
-    void refreshCatalog();
-  }, [refreshCatalog]);
+    if (!onLogin && !lastFetchRef.current) void refreshCatalog();
+  }, [onLogin, refreshCatalog]);
 
   /**
    * Fetch it again when you come back to the tab.
@@ -108,6 +112,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
+      if (!lastFetchRef.current) return; // never read yet: still on the sign-in page
       if (Date.now() - lastFetchRef.current < VISIBILITY_REFETCH_GAP_MS) return;
       void refreshCatalog();
     };
