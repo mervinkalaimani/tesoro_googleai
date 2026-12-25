@@ -1,8 +1,92 @@
 {
  "source": "https://minigt.tsm-models.com",
- "extractedAt": "2026-12-18T00:16:04.625Z",
- "count": 1464,
+ "extractedAt": "2026-12-25T01:02:54.821Z",
+ "count": 1471,
  "cars": [
+  {
+   "id": 2511,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2511",
+   "item": "MGT01464",
+   "marque": "Full Collection",
+   "status": "Pre-Order",
+   "title": "Nissan LB-Super Silhouette (S15) SILVIA Red - Retro Liberty Walk",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261221084443893.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/7d10a65dd9d66b7511f19d528720b41b20261221084508735.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/76e0ad838144980a5a4cad8c7668d8b820261221084508738.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/8c70e7dd43434d01005978e58899e04420261221084508742.jpg"
+   ]
+  },
+  {
+   "id": 2510,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2510",
+   "item": "MGT01463",
+   "marque": "Honda",
+   "status": "Pre-Order",
+   "title": "Honda Super-One Platinum White Pearl",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261221084303021.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/e729d7cb0bdae0178b5726f8ae6c877e20261221084326002.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/692df4446a5d92e0cb9aac34bd79b5d820261221084326004.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/a1910e2bd9e67c89322873cea43b54b120261221084326006.jpg"
+   ]
+  },
+  {
+   "id": 2509,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2509",
+   "item": "MGT01462",
+   "marque": "Lamborghini",
+   "status": "Pre-Order",
+   "title": "Lamborghini Countach 25th Anniversary Blu Acapulco Metallic",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261221084141578.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/3d33b00cf57a219a81f1984fee3f087b20261221084213220.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/ba0cfd5f70492e0e0c67a75677c67a9420261221084213222.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/807cc5165baba11c8b21020745f08da720261221084213226.jpg"
+   ]
+  },
+  {
+   "id": 2508,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2508",
+   "item": "MGT01461",
+   "marque": "BMW",
+   "status": "Pre-Order",
+   "title": "BMW Z8 Hellrot",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261221081150478.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/bb1c7f02680b30df84832b0f86ec539420261221081218213.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/055bcc87199bbfd93a1875838516d82820261221081218215.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/993240900b405320d81ea0b76e7a4ed520261221081218217.jpg"
+   ]
+  },
+  {
+   "id": 2507,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2507",
+   "item": "MGT01460",
+   "marque": "Lamborghini",
+   "status": "Pre-Order",
+   "title": "Lamborghini Revuelto Verde Citrea Matt",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261221081008433.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/806d42f5262d97a74acb5a26dcfe4a2520261221081041500.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/800f9d8f8b14ee6f2fa72a03a6edd9d420261221081041503.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/7763f38be5f65def8ac8e91b2e20658f20261221081041505.jpg"
+   ]
+  },
+  {
+   "id": 2506,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2506",
+   "item": "MGT01459",
+   "marque": "Toyota",
+   "status": "Pre-Order",
+   "title": "Toyota Alphard 40 KUHL Metallic Green",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261221080852623.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/0f53f9fe584e4c00055e12ca3ae009f620261221080917849.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/d1b1995a69c71a1c14c9400feefd212620261221080917852.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/c54d48332e1b7d160fcd6488645ab1e320261221080917854.jpg"
+   ]
+  },
   {
    "id": 2505,
    "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2505",
@@ -41,6 +125,18 @@
    "images": [
     "https://minigt.tsm-models.com/upload/picfile/2026/12/20261217202447891.jpg",
     "https://minigt.tsm-models.com/upload/picfile_list/6f31da9740cf83af7dee9f29a895a08320261217202556723.jpg"
+   ]
+  },
+  {
+   "id": 2502,
+   "url": "https://minigt.tsm-models.com/index.php?action=product-detail&id=2502",
+   "item": "KHMG333",
+   "marque": "KAIDOHOUSE x MINI GT",
+   "status": "Pre-Order",
+   "title": "KH-47 V1",
+   "images": [
+    "https://minigt.tsm-models.com/upload/picfile/2026/12/20261221091003342.jpg",
+    "https://minigt.tsm-models.com/upload/picfile_list/f43d3b0f1a6f523e7db2e2257a9fbf2f20261221091037760.jpg"
    ]
   },
   {
