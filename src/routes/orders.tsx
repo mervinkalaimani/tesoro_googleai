@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Truck,
   Plus,
@@ -10,14 +10,18 @@ import {
   Filter,
   Layers,
   X,
+  PackageCheck,
 } from "lucide-react";
-import { useCars, useCarsRefresh } from "@/lib/cars-store";
+import { toast } from "sonner";
+import { useCars, useCarsActions, useCarsRefresh, useCarsUndo } from "@/lib/cars-store";
+import { TrackingLink } from "@/components/tracking-link";
+import { trackingPageFor } from "@/lib/tracking";
 import { CarThumb } from "@/components/car-thumb";
 import { useCatalog } from "@/lib/catalog-store";
 import { isPackMember, packMemberIds } from "@/lib/pack";
 import { RowListSkeleton } from "@/components/dashboard-skeletons";
 import { isInHand, isOpenOrder, normaliseStatus, statusRank, type Status } from "@/lib/status";
-import { isLate } from "@/lib/delivery-watch";
+import { isLate, localDay } from "@/lib/delivery-watch";
 import type { Diecast } from "@/lib/types";
 import { useApp } from "@/lib/store";
 import { filterRows } from "@/lib/search";
@@ -181,78 +185,116 @@ function sectionsBySeller(list: Shipment[]) {
   return [...map].map(([title, items]) => ({ title, items }));
 }
 
+function exportName(s: Shipment) {
+  return `order-${s.groupId || s.seller}`.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+}
+
+/** Where the parcel is and what is still owed: what an opened order is opened to find out. */
+function OrderDetails({
+  s,
+  onDeliver,
+  facts = true,
+}: {
+  s: Shipment;
+  onDeliver?: () => void;
+  /** Off where the dates and balance are already on screen, as on a phone's card. */
+  facts?: boolean;
+}) {
+  const { balance, show } = advanceOf(s);
+  // One order ID can be split across parcels, so each courier and number is listed once.
+  const parcels = [
+    ...new Map(
+      s.items
+        .filter((c) => c.deliveryPartner || c.trackingId)
+        .map((c) => [`${c.deliveryPartner}|${c.trackingId}`, c]),
+    ).values(),
+  ];
+  const notes = [...new Set(s.items.map((c) => (c.transitInfo || "").trim()).filter(Boolean))];
+  if (!facts && !parcels.length && !notes.length && !onDeliver) return null;
+  return (
+    <div className="space-y-2 border-b border-border/60 p-4 text-xs">
+      {facts && (
+        <dl className="grid grid-cols-3 gap-3 tabular-nums">
+          <InlineFact label="Ordered" value={shortDate(s.orderDate)} />
+          <InlineFact label={s.delivered ? "Delivered" : "Expected"} value={shortDate(s.eta)} />
+          {show && <InlineFact label="Balance" value={balance > 0 ? inrFull(balance) : "Paid"} />}
+        </dl>
+      )}
+      {parcels.map((c) =>
+        trackingPageFor(c.deliveryPartner, c.trackingId) ? (
+          <TrackingLink
+            key={c.id}
+            partner={c.deliveryPartner}
+            trackingId={c.trackingId}
+            className="max-w-sm [&>span:first-child]:whitespace-normal"
+          />
+        ) : (
+          <p key={c.id} className="select-all">
+            {[c.deliveryPartner, c.trackingId].filter(Boolean).join(" · ")}
+          </p>
+        ),
+      )}
+      {notes.map((n) => (
+        <p key={n} className="text-muted-foreground">
+          {n}
+        </p>
+      ))}
+      {onDeliver && (
+        <Button type="button" size="sm" className="w-full max-w-sm gap-1.5" onClick={onDeliver}>
+          <PackageCheck className="size-4" />
+          Mark delivered
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** One order on a phone; wider screens get the table. */
 function ShipmentCard({
   s,
   onEdit,
   onOpenCar,
-  docked,
-  selected,
-  onSelect,
-  withAdvance,
-  compact,
+  onDeliver,
 }: {
   s: Shipment;
-  /** Some order on the page is a pre-order, so every card reserves the advance and balance cells. */
-  withAdvance: boolean;
-  /** The cars panel is open beside the list, so the card has less width: it drops the order date and
-   *  the advance (the balance stays) and shares as an icon, rather than running out of its frame. */
-  compact: boolean;
   onEdit: () => void;
   onOpenCar: (car: Diecast) => void;
-  /** Wide enough for the side panel: a tap on the card opens its cars there, not inline. */
-  docked: boolean;
-  selected: boolean;
-  onSelect: () => void;
+  onDeliver?: () => void;
 }) {
-  // Closed until asked for, on every screen: the count is on the facts line.
+  // Closed until asked for: the count is on the facts line.
   const [carsOpen, setCarsOpen] = useState(false);
   // A pre-order batch also says what has been paid and what is still owed.
   const { paid, balance, show: isPO } = advanceOf(s);
+  const footerButton =
+    "!flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center !rounded-none !border-0 !bg-transparent !bg-none !shadow-none px-3 !text-[13px] !font-semibold !text-foreground hover:!bg-transparent hover:opacity-70 [&_svg]:!hidden";
 
   return (
-    <article
-      className={`card-elevated overflow-hidden transition-shadow ${
-        docked && selected ? "ring-2 ring-primary/60" : ""
-      }`}
-    >
-      <header
-        onClick={() => (docked ? onSelect() : setCarsOpen((v) => !v))}
-        className="cursor-pointer space-y-1.5 p-3"
-      >
-        {/* One line: which order, who from, where it is, and the two things to do with it. */}
-        {/* From sm up every element is a cell of one grid, the same columns on every card, so the
-            ID, the seller, the status and each fact line up from one order to the next. */}
-        <div
-          className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 sm:grid sm:gap-x-3 sm:[grid-template-columns:var(--cols)]"
-          style={
-            {
-              "--cols": compact
-                ? `5rem 8rem 6rem 3rem 6rem 6rem 5.5rem${withAdvance ? " 5rem" : ""} minmax(0,1fr)`
-                : `5rem 8.5rem 6rem 3rem 6rem 6rem 5.5rem${
-                    withAdvance ? " 5.5rem 5rem" : ""
-                  } minmax(0,1fr) auto`,
-            } as React.CSSProperties
-          }
-        >
-          <h2 className="truncate font-mono text-sm font-bold tracking-tight">
-            {s.groupId || "Unassigned"}
+    <article className="card-elevated overflow-hidden">
+      <header onClick={() => setCarsOpen((v) => !v)} className="cursor-pointer p-3">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <h2 className="min-w-0">
+            {/* The click is the header's; the button is there for keyboards and screen readers. */}
+            <button
+              type="button"
+              aria-expanded={carsOpen}
+              className="block max-w-full truncate rounded font-mono text-sm font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {s.groupId || "Unassigned"}
+            </button>
           </h2>
-          <p className="min-w-0 truncate text-xs font-semibold text-muted-foreground ">
-            {s.seller}
-          </p>
+          <p className="min-w-0 truncate text-xs font-semibold text-muted-foreground">{s.seller}</p>
           <span
-            className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium sm:justify-self-start sm:truncate ${statusTone(
+            className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium ${statusTone(
               s.status,
               s.delivered,
             )}`}
           >
             {statusLabel(s.status, s.delivered)}
           </span>
-          {/* The one place each date is said, inline rather than a grid of stacked facts. */}
           {/* Four facts make a row of four; a pre-order has six (advance and balance too), which
-            make two rows of three. */}
+              make two rows of three. */}
           <dl
-            className={`grid gap-x-3 gap-y-2 text-xs tabular-nums max-sm:order-last max-sm:basis-full sm:contents ${
+            className={`order-last grid basis-full gap-x-3 gap-y-2 text-xs tabular-nums ${
               isPO ? "grid-cols-3" : "grid-cols-4"
             }`}
           >
@@ -269,7 +311,7 @@ function ShipmentCard({
               }
             />
             <InlineFact label="Total" value={inrFull(s.value)} />
-            {isPO && !compact && <InlineFact label="Advance paid" value={inrFull(paid)} />}
+            {isPO && <InlineFact label="Advance paid" value={inrFull(paid)} />}
             {isPO && (
               <InlineFact
                 label="Balance"
@@ -281,81 +323,71 @@ function ShipmentCard({
                 }
               />
             )}
-            {withAdvance && !isPO && (
-              <>
-                {!compact && <span className="max-sm:hidden" />}
-                <span className="max-sm:hidden" />
-              </>
-            )}
           </dl>
-          <div
-            className={`ml-auto hidden items-center gap-1.5 sm:justify-self-end ${
-              compact ? "" : "sm:flex"
-            }`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* This parcel, not the page it is on. */}
-            <ExportButton
-              rows={s.items}
-              name={`order-${s.groupId || s.seller}`.toLowerCase().replace(/[^a-z0-9]+/g, "-")}
-              label={s.groupId ? `Order ${s.groupId}` : `${s.seller} order`}
-              iconOnly={false}
-              text="Share"
-              variant="ghost"
-              size="sm"
-              className="h-7 gap-1.5 px-2"
-            />
-            {s.groupId ? (
-              <UpdateStatusButton
-                onClick={onEdit}
-                label="Update order"
-                className="h-7 px-2.5 text-xs"
-                title={`Update the ${s.items.length} car${s.items.length === 1 ? "" : "s"} in ${s.groupId}`}
-              />
-            ) : null}
-          </div>
-          {/* Says the card is an accordion: it points right while closed, down once open. */}
           <ChevronRight
             aria-hidden
-            className={`size-4 shrink-0 transition-transform duration-200 max-sm:ml-auto ${
-              compact ? "sm:hidden" : ""
-            } ${
-              docked && selected ? "text-primary" : "text-muted-foreground"
-            } ${!docked && carsOpen ? "rotate-90" : ""}`}
+            className={`ml-auto size-4 shrink-0 text-muted-foreground transition-transform duration-200 ${
+              carsOpen ? "rotate-90" : ""
+            }`}
           />
         </div>
       </header>
 
-      {/* 12px all round, and the boxes inside at 24px (the card) minus 12px: concentric corners. */}
-      <Expand open={!docked && carsOpen}>
+      <Expand open={carsOpen}>
         <div className="border-t border-border">
+          <OrderDetails s={s} onDeliver={onDeliver} facts={false} />
           {s.items.map((c) => (
             <ContentsItem key={c.id} car={c} onOpen={() => onOpenCar(c)} />
           ))}
         </div>
       </Expand>
-      {/* On a phone the two buttons are a row of their own, as they were: they share the width. */}
-      <footer className="flex w-full items-center border-t border-border px-2 py-1 sm:hidden">
+      <footer className="flex w-full items-center border-t border-border px-2 py-1">
         <ExportButton
           rows={s.items}
-          name={`order-${s.groupId || s.seller}`.toLowerCase().replace(/[^a-z0-9]+/g, "-")}
+          name={exportName(s)}
           label={s.groupId ? `Order ${s.groupId}` : `${s.seller} order`}
           iconOnly={false}
           text="Share"
           variant="ghost"
           size="sm"
-          className="!flex h-10 min-w-0 flex-1 cursor-pointer items-center justify-center !rounded-none !border-0 !bg-transparent !bg-none !shadow-none px-3 !text-[13px] !font-semibold !text-foreground hover:!bg-transparent hover:opacity-70 [&_svg]:!hidden"
+          className={footerButton}
         />
         {s.groupId ? (
           <UpdateStatusButton
             onClick={onEdit}
             label="Update order"
-            className="!flex h-10 min-w-0 flex-1 cursor-pointer items-center justify-center !rounded-none !border-0 !bg-transparent !bg-none !shadow-none px-3 !text-[13px] !font-semibold !text-foreground hover:!bg-transparent hover:opacity-70 [&_svg]:!hidden"
+            className={footerButton}
             title={`Update the ${s.items.length} car${s.items.length === 1 ? "" : "s"} in ${s.groupId}`}
           />
         ) : null}
       </footer>
     </article>
+  );
+}
+
+/** Share and Update order, under an opened order. */
+function OrderActions({ s, onEdit }: { s: Shipment; onEdit: () => void }) {
+  return (
+    <div className="flex shrink-0 items-center gap-2 border-t border-border/60 p-3">
+      {/* This parcel, not the page it is on. */}
+      <ExportButton
+        rows={s.items}
+        name={exportName(s)}
+        label={s.groupId ? `Order ${s.groupId}` : `${s.seller} order`}
+        iconOnly={false}
+        text="Share"
+        variant="ghost"
+        size="sm"
+        className="h-9 gap-1.5 px-3"
+      />
+      {s.groupId ? (
+        <UpdateStatusButton
+          onClick={onEdit}
+          label="Update order"
+          className="h-9 w-full max-w-[18rem] justify-center text-sm"
+        />
+      ) : null}
+    </div>
   );
 }
 
@@ -427,6 +459,14 @@ function ContentsItem({ car, onOpen }: { car: Diecast; onOpen: () => void }) {
   );
 }
 
+/** Columns a table gives up when narrow, the first listed being the last to go. */
+const OPTIONAL_COLUMNS = [
+  ["seller", 144],
+  ["cars", 64],
+  ["ordered", 112],
+  ["advance", 112],
+] as const;
+
 /**
  * The orders as a table where there is width for one: a heading row once, then a row per order, in the
  * same columns all the way down. A tap on a row opens its cars (in the panel beside the table when
@@ -434,65 +474,83 @@ function ContentsItem({ car, onOpen }: { car: Diecast; onOpen: () => void }) {
  */
 function OrdersTable({
   sections,
+  idLabel,
   withAdvance,
   docked,
-  compact,
   panelKey,
   onSelect,
   onOpenCar,
   onEdit,
+  deliverer,
 }: {
   sections: { title: string; items: Shipment[] }[];
+  idLabel: "Order ID" | "Shipping ID";
   withAdvance: boolean;
   docked: boolean;
-  /** The cars panel is open beside the table, which has less width: the advance and the row buttons step aside. */
-  compact: boolean;
   panelKey: string | null;
   onSelect: (key: string) => void;
   onOpenCar: (car: Diecast) => void;
   onEdit: (s: Shipment) => void;
+  deliverer: (s: Shipment) => (() => void) | undefined;
 }) {
   const [openKey, setOpenKey] = useState<string | null>(null);
   // The table scrolls inside its own card, so the card itself clips the rows: nothing can show above the
   // heading, whatever the browser does while scrolling. The heading is glass until rows are under it.
   const [scrolled, setScrolled] = useState(false);
-  const showAdvance = withAdvance && !compact;
-  // Share and Update order live in the side panel wherever there is one, so they never crowd the sums.
-  const showActions = !docked;
-  const columns = 7 + (withAdvance ? 1 : 0) + (showAdvance ? 1 : 0) + (showActions ? 1 : 0);
+  // Columns follow the card's own width, not the screen's: the side panel takes some of it.
+  const frame = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    setWidth(el.clientWidth);
+    const watch = new ResizeObserver(() => setWidth(el.clientWidth));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  // Always there: ID, status, expected, total and, when anything is owed or paid, balance.
+  const idWidth = idLabel === "Order ID" ? 176 : 144;
+  let used = idWidth + 112 + 112 + 96 + (withAdvance ? 96 : 0);
+  const has = { seller: false, cars: false, ordered: false, advance: false };
+  for (const [name, px] of OPTIONAL_COLUMNS) {
+    if (name === "advance" && !withAdvance) continue;
+    if (used + px > width) break;
+    used += px;
+    has[name] = true;
+  }
+  const columns = 4 + Number(withAdvance) + Object.values(has).filter(Boolean).length;
   const th = `sticky top-0 z-10 px-3 py-2.5 text-left font-medium ${scrolled ? "bg-background" : ""}`;
   const num = "text-right tabular-nums";
   const td = "px-3 py-3";
   return (
     <div
-      className="card-elevated sticky top-[125px] max-h-[calc(100dvh-9rem)] overflow-y-auto overflow-x-hidden"
+      ref={frame}
+      className="card-elevated sticky top-[125px] max-h-[calc(100dvh-9rem)] overflow-auto"
       onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}
     >
-      <table className="w-full min-w-[38rem] table-fixed text-xs [&_tr>:first-child]:pl-4 [&_tr>:last-child]:pr-4">
+      <table className="w-full table-fixed text-xs [&_tr>:first-child]:pl-4 [&_tr>:last-child]:pr-4">
         <colgroup>
-          <col className={compact ? "w-40" : "w-44"} />
-          <col className={compact ? "w-32" : "w-40"} />
-          <col className={compact ? "w-24" : "w-28"} />
-          <col className={compact ? "w-14" : "w-16"} />
-          <col className={compact ? "w-[6.5rem]" : "w-28"} />
-          <col className={compact ? "w-[6.5rem]" : "w-28"} />
-          <col className={compact ? "w-[6.5rem]" : "w-28"} />
-          {showAdvance && <col className="w-28" />}
-          {withAdvance && <col className={compact ? "w-24" : "w-28"} />}
-          {showActions && <col />}
+          <col style={{ width: idWidth }} />
+          {has.seller && <col style={{ width: 144 }} />}
+          <col style={{ width: 112 }} />
+          {has.cars && <col style={{ width: 64 }} />}
+          {has.ordered && <col style={{ width: 112 }} />}
+          <col style={{ width: 112 }} />
+          <col style={{ width: 96 }} />
+          {has.advance && <col style={{ width: 112 }} />}
+          {withAdvance && <col style={{ width: 96 }} />}
         </colgroup>
         <thead>
           <tr className="border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground">
-            <th className={th}>Order ID</th>
-            <th className={th}>Seller</th>
+            <th className={th}>{idLabel}</th>
+            {has.seller && <th className={th}>Seller</th>}
             <th className={th}>Status</th>
-            <th className={`${th} ${num}`}>Cars</th>
-            <th className={th}>Ordered</th>
+            {has.cars && <th className={`${th} ${num}`}>Cars</th>}
+            {has.ordered && <th className={th}>Ordered</th>}
             <th className={th}>Expected</th>
             <th className={`${th} ${num}`}>Total</th>
-            {showAdvance && <th className={`${th} ${num}`}>Advance paid</th>}
+            {has.advance && <th className={`${th} ${num}`}>Advance paid</th>}
             {withAdvance && <th className={`${th} ${num}`}>Balance</th>}
-            {showActions && <th className={th} aria-label="Actions" />}
           </tr>
         </thead>
         {/* Re-sorted, the rows glide to their new places. */}
@@ -528,12 +586,21 @@ function OrdersTable({
                     selected ? "bg-primary/10" : ""
                   }`}
                 >
-                  <td className={`${td} truncate font-mono text-sm font-bold tracking-tight`}>
-                    {s.groupId || "Unassigned"}
+                  <td className={td}>
+                    {/* The click is the row's; the button is there for keyboards and screen readers. */}
+                    <button
+                      type="button"
+                      aria-expanded={docked ? selected : open}
+                      className="block max-w-full cursor-pointer truncate rounded font-mono text-sm font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      {s.groupId || "Unassigned"}
+                    </button>
                   </td>
-                  <td className={`${td} truncate font-semibold text-muted-foreground`}>
-                    {s.seller}
-                  </td>
+                  {has.seller && (
+                    <td className={`${td} truncate font-semibold text-muted-foreground`}>
+                      {s.seller}
+                    </td>
+                  )}
                   <td className={td}>
                     <span
                       className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${statusTone(
@@ -544,13 +611,15 @@ function OrdersTable({
                       {statusLabel(s.status, s.delivered)}
                     </span>
                   </td>
-                  <td className={`${td} ${num}`}>{s.items.length}</td>
-                  <td className={`${td} tabular-nums`}>{shortDate(s.orderDate)}</td>
+                  {has.cars && <td className={`${td} ${num}`}>{s.items.length}</td>}
+                  {has.ordered && (
+                    <td className={`${td} tabular-nums`}>{shortDate(s.orderDate)}</td>
+                  )}
                   <td className={`${td} tabular-nums ${late ? "text-destructive" : ""}`}>
                     {shortDate(s.eta)}
                   </td>
                   <td className={`${td} ${num} font-semibold`}>{inrFull(s.value)}</td>
-                  {showAdvance && <td className={`${td} ${num}`}>{isPO ? inrFull(paid) : ""}</td>}
+                  {has.advance && <td className={`${td} ${num}`}>{isPO ? inrFull(paid) : ""}</td>}
                   {withAdvance && (
                     <td
                       className={`${td} ${num} font-semibold ${
@@ -562,44 +631,17 @@ function OrdersTable({
                       {isPO ? (balance > 0 ? inrFull(balance) : "Paid") : ""}
                     </td>
                   )}
-                  {showActions && (
-                    <td className={td} onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-1.5">
-                        <ExportButton
-                          rows={s.items}
-                          name={`order-${s.groupId || s.seller}`
-                            .toLowerCase()
-                            .replace(/[^a-z0-9]+/g, "-")}
-                          label={s.groupId ? `Order ${s.groupId}` : `${s.seller} order`}
-                          iconOnly={false}
-                          text="Share"
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 gap-1.5 px-2"
-                        />
-                        {s.groupId ? (
-                          <UpdateStatusButton
-                            onClick={() => onEdit(s)}
-                            label="Update order"
-                            // One of many in a column: the wide halo of a lone button stacks into a wash.
-                            className="h-7 px-2.5 text-xs !shadow-[0_1px_0_oklch(1_0_0/0.2)_inset,0_0_0.75em_0_color-mix(in_oklab,var(--primary)_14%,transparent)]"
-                            title={`Update the ${s.items.length} car${
-                              s.items.length === 1 ? "" : "s"
-                            } in ${s.groupId}`}
-                          />
-                        ) : null}
-                      </div>
-                    </td>
-                  )}
                 </tr>,
                 // Always there, at no height while shut, so the cars open out of the row above.
                 <tr key={`${s.key}|cars`}>
                   <td colSpan={columns} className="p-0">
                     <Expand open={open}>
                       <div className="border-t border-border/40 bg-muted/20">
+                        <OrderDetails s={s} onDeliver={deliverer(s)} />
                         {s.items.map((c) => (
                           <ContentsItem key={c.id} car={c} onOpen={() => onOpenCar(c)} />
                         ))}
+                        <OrderActions s={s} onEdit={() => onEdit(s)} />
                       </div>
                     </Expand>
                   </td>
@@ -630,8 +672,10 @@ function ShipmentPanel({
   onClose,
   onEdit,
   onOpenCar,
+  onDeliver,
 }: {
   s: Shipment | null;
+  onDeliver?: () => void;
   open: boolean;
   onClose: () => void;
   onEdit: () => void;
@@ -646,6 +690,7 @@ function ShipmentPanel({
   return (
     <aside
       aria-hidden={!open}
+      inert={!open}
       className="sticky top-[7rem] hidden shrink-0 self-start overflow-hidden transition-[width,padding,margin,opacity] duration-300 ease-out lg:block"
       // Rides 1rem under the sticky toolbar (56px bar + 49px toolbar), never touching it.
       // The clip that lets it slide from nothing would also cut the panel's shadow into a box, so the
@@ -686,30 +731,12 @@ function ShipmentPanel({
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
+              <OrderDetails s={s} onDeliver={onDeliver} />
               {s.items.map((c) => (
                 <ContentsItem key={c.id} car={c} onOpen={() => onOpenCar(c)} />
               ))}
             </div>
-            <div className="flex shrink-0 items-center gap-2 border-t border-border/60 p-3">
-              {/* This parcel, not the page it is on. */}
-              <ExportButton
-                rows={s.items}
-                name={`order-${s.groupId || s.seller}`.toLowerCase().replace(/[^a-z0-9]+/g, "-")}
-                label={s.groupId ? `Order ${s.groupId}` : `${s.seller} order`}
-                iconOnly={false}
-                text="Share"
-                variant="ghost"
-                size="sm"
-                className="h-9 gap-1.5 px-3"
-              />
-              {s.groupId ? (
-                <UpdateStatusButton
-                  onClick={onEdit}
-                  label="Update order"
-                  className="h-9 flex-1 justify-center text-sm"
-                />
-              ) : null}
-            </div>
+            <OrderActions s={s} onEdit={onEdit} />
           </>
         )}
       </div>
@@ -789,6 +816,46 @@ function OrdersPage() {
     setSelectedShippingId(x.groupId);
     setBatchHidesDelivered(!x.items.some((r) => isInHand(r.status)));
     setBatchOpen(true);
+  };
+
+  const { updateCarsByShippingId } = useCarsActions();
+  // A toast outlives the render that made it, so its Undo reads the latest one from here.
+  const carsUndo = useCarsUndo();
+  const undoRef = useRef(carsUndo);
+  undoRef.current = carsUndo;
+
+  /** One press for a parcel that has arrived. Offered only when all of it is on the way. */
+  const deliverer = (x: Shipment) => {
+    const idField = groupBy === "order" ? "orderId" : "shippingId";
+    const id = x.groupId.toLowerCase();
+    // The store writes every open car on the ID, so every one of them has to qualify.
+    const open = cars.filter(
+      (c) => (c[idField] || "").trim().toLowerCase() === id && !isInHand(c.status),
+    );
+    const onTheWay = (c: Diecast) => ["Ordered", "In Transit"].includes(normaliseStatus(c.status));
+    if (!id || !open.length || !open.every(onTheWay)) return undefined;
+    return async () => {
+      const label = `marking ${x.groupId} delivered`;
+      try {
+        const count = await updateCarsByShippingId(
+          x.groupId,
+          { status: "In Hand", date: localDay() },
+          { idField, excludeAvailable: true, label },
+        );
+        toast.success(`${x.groupId}: ${count} car${count === 1 ? "" : "s"} delivered`, {
+          action: {
+            label: "Undo",
+            onClick: () => {
+              const { undo, undoLabel } = undoRef.current;
+              if (undoLabel === label) undo();
+              else toast.info("Something else changed since. Use Undo in the top bar.");
+            },
+          },
+        });
+      } catch (err) {
+        toast.error((err as Error).message);
+      }
+    };
   };
 
   // Arriving from the dashboard a second time, with the page already mounted.
@@ -1089,13 +1156,14 @@ function OrdersPage() {
                     ? sectionsBySeller(shipments)
                     : [{ title: "", items: shipments }]
                 }
+                idLabel={groupBy === "order" ? "Order ID" : "Shipping ID"}
                 withAdvance={shipments.some((x) => advanceOf(x).show)}
                 docked={docked}
-                compact={docked && Boolean(panelOrder)}
                 panelKey={panelKey}
                 onSelect={(key) => setPanelKey((k) => (k === key ? null : key))}
                 onOpenCar={(car) => drawer.open(car)}
                 onEdit={editOrder}
+                deliverer={deliverer}
               />
             ) : null}
             {!wide &&
@@ -1117,11 +1185,7 @@ function OrdersPage() {
                       <ShipmentCard
                         key={s.key}
                         s={s}
-                        docked={docked}
-                        withAdvance={shipments.some((x) => advanceOf(x).show)}
-                        compact={docked && Boolean(panelOrder)}
-                        selected={panelKey === s.key}
-                        onSelect={() => setPanelKey((k) => (k === s.key ? null : s.key))}
+                        onDeliver={deliverer(s)}
                         onOpenCar={(car) => drawer.open(car)}
                         onEdit={() => editOrder(s)}
                       />
@@ -1141,6 +1205,7 @@ function OrdersPage() {
             s={lastPanelOrder.current}
             open={Boolean(panelOrder)}
             onClose={() => setPanelKey(null)}
+            onDeliver={lastPanelOrder.current ? deliverer(lastPanelOrder.current) : undefined}
             onEdit={() => lastPanelOrder.current && editOrder(lastPanelOrder.current)}
             onOpenCar={(car) => drawer.open(car)}
           />

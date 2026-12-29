@@ -108,6 +108,8 @@ export function ShippingBatchDialog({
   // The status the order is on now, and the one picked. Only a different pick is written.
   const [loadedStatus, setLoadedStatus] = useState("");
   const [newStatus, setNewStatus] = useState("");
+  /** The backward move that has had its first press. */
+  const [confirmedBack, setConfirmedBack] = useState("");
   const statusChanged = newStatus !== "" && newStatus !== loadedStatus;
   // A note typed here is written to every car in the order; left empty, notes stay as they are.
   const updateTransitInfo = newTransitInfo.trim() !== "";
@@ -256,6 +258,7 @@ export function ShippingBatchDialog({
     setPickerQuery("");
     setNewCarSeed(null);
     setCarsAccordionOpen(false);
+    setConfirmedBack("");
   }, [activeShippingId, open]);
 
   // Tiles: any status the order is on that is not a known step leads the line, so
@@ -265,6 +268,12 @@ export function ShippingBatchDialog({
     ...FLOW_ORDER,
   ];
   const statusTiles: Status[] = [...statusFlow, "On Hold"];
+
+  // Going back a step rewrites every car in the order, so it takes a second press.
+  const movesBack =
+    statusChanged &&
+    statusFlow.indexOf(newStatus as Status) >= 0 &&
+    statusFlow.indexOf(newStatus as Status) < statusFlow.indexOf(loadedStatus as Status);
 
   const orderDateChanged = Boolean(newOrderDate) && newOrderDate !== loadedOrderDate;
 
@@ -414,6 +423,11 @@ export function ShippingBatchDialog({
 
     if (newPayment === "partial" && !(Number(partialAmount) > 0)) {
       setErrorMessage("Enter how much has been paid so far, or pick Pending or Paid.");
+      return;
+    }
+
+    if (movesBack && confirmedBack !== newStatus) {
+      setConfirmedBack(newStatus);
       return;
     }
 
@@ -852,6 +866,12 @@ export function ShippingBatchDialog({
                       );
                     })}
                   </div>
+                  {movesBack && (
+                    <p role="status" className="text-xs text-amber-700 dark:text-amber-500">
+                      This moves {affected} car{affected === 1 ? "" : "s"} back to{" "}
+                      {statusLabel(newStatus)}.
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-2">
@@ -1055,7 +1075,8 @@ export function ShippingBatchDialog({
             ) : (
               <>
                 <CheckCircle2 className="size-3.5" />
-                Save {affected} car{affected === 1 ? "" : "s"}
+                {movesBack && confirmedBack === newStatus ? "Confirm: save" : "Save"} {affected} car
+                {affected === 1 ? "" : "s"}
               </>
             )}
           </Button>
