@@ -4,10 +4,14 @@ import { toast } from "sonner";
 import { CarThumb } from "@/components/car-thumb";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { SetMatesField, setMateCars } from "@/components/set-mates-field";
+import { setMates, setOf } from "@/lib/catalog-set";
+import { useCatalog } from "@/lib/catalog-store";
 import { IosGroup, IosInput, IosPicker, IosRow } from "@/components/ios-field";
 import { catalogCarToDiecast, type CatalogCar } from "@/lib/catalog";
 import { makeBlankCar, useCars, useCarsActions } from "@/lib/cars-store";
 import { carNumberOf } from "@/lib/car-subline";
+import type { Diecast } from "@/lib/types";
 import { deriveMonth } from "@/lib/date-utils";
 import { inrPrice } from "@/lib/format";
 import { STATUSES, isInHand, isOpenOrder, statusLabel } from "@/lib/status";
@@ -60,7 +64,8 @@ export function QuickAddDialog({
   /** Hand the same casting to the full add form. */
   onMore: (entry: CatalogCar) => void;
 }) {
-  const { addCar } = useCarsActions();
+  const { addCar, bulkAddCars } = useCarsActions();
+  const { catalog } = useCatalog();
   const cars = useCars();
 
   // Which box, when the casting comes in more than one (a Box and a Blister).
@@ -123,6 +128,27 @@ export function QuickAddDialog({
     }));
   }, [cars, entry?.brand, entry?.mrp]);
 
+  // The other cars of the set this one comes in, offered as ticks.
+  const [mates, setMatesPicked] = useState<string[]>([]);
+  const [mark, setMark] = useState("");
+  const thisSet = useMemo(() => (entry ? setOf(entry) : null), [entry]);
+  const mateList = useMemo(
+    () => (thisSet && entry ? setMates(catalog, thisSet, entry) : []),
+    [catalog, thisSet, entry],
+  );
+  const owned = useMemo(
+    () => new Set(cars.map((c) => (c.catalogId || "").toUpperCase()).filter(Boolean)),
+    [cars],
+  );
+  const cases = useMemo(
+    () => [...new Set(cars.map((c) => (c.caseNumber || "").trim()).filter(Boolean))].sort(),
+    [cars],
+  );
+  useEffect(() => {
+    setMatesPicked([]);
+    setMark("");
+  }, [first, thisSet?.key]);
+
   if (!first || !entry) return null;
   const car = catalogCarToDiecast(entry);
 
@@ -134,7 +160,8 @@ export function QuickAddDialog({
     const arrived = isInHand(status);
     const date = arrived ? dayOn || orderDate : "";
 
-    const saved = addCar({
+    const picks = mateList.filter((m) => mates.includes(m.car.car_id)).map((m) => m.car);
+    const mine: Diecast = {
       ...makeBlankCar(),
       ...car,
       // Numbered by the store, which can see the whole collection.
@@ -152,10 +179,20 @@ export function QuickAddDialog({
       date,
       month: deriveMonth(date) || orderMonth,
       expectedDate: open ? dayOn : "",
-    });
-    // Null means the free limit refused it, and the toast has already said so.
+      caseNumber: picks.length ? mark.trim() || thisSet?.label : undefined,
+    };
+    // One batch with the set's cars, so they are numbered together and undone together.
+    const saved = picks.length
+      ? bulkAddCars([mine, ...setMateCars(mine, picks)]).length > 0
+      : addCar(mine) !== null;
+    // Refused by the free limit, and the toast has already said so.
     if (!saved) return;
-    toast.success("Added to your collection", { description: car.name });
+    toast.success(
+      picks.length
+        ? `Added ${picks.length + 1} cars to your collection`
+        : "Added to your collection",
+      { description: car.name },
+    );
     onClose();
   };
 
@@ -280,6 +317,19 @@ export function QuickAddDialog({
           Everything here is optional — fill in what you know, and the rest can wait.
         </p>
 
+        {thisSet && mateList.length > 0 && (
+          <SetMatesField
+            label={thisSet.label}
+            mates={mateList}
+            picked={mates}
+            onChange={setMatesPicked}
+            owned={owned}
+            mark={mark}
+            onMark={setMark}
+            markOptions={cases}
+          />
+        )}
+
         <div className="flex items-center justify-between gap-2">
           <Button
             type="button"
@@ -294,7 +344,7 @@ export function QuickAddDialog({
               Cancel
             </Button>
             <Button type="button" onClick={save}>
-              Add
+              {mates.length ? `Add ${mates.length + 1} cars` : "Add"}
             </Button>
           </div>
         </div>

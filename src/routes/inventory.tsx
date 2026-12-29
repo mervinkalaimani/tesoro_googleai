@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronUp, Filter, RefreshCw, Search, X } from "lucide-react";
 import type { Diecast } from "@/lib/types";
 import { useApp } from "@/lib/store";
@@ -8,6 +8,8 @@ import { useCatalog } from "@/lib/catalog-store";
 import { applyCatalogToCar } from "@/lib/catalog-sync";
 import { useCarsActions } from "@/lib/cars-store";
 import { toast } from "sonner";
+import { SelectionBar, Tick } from "@/components/selection";
+import { ShippingBatchDialog } from "@/components/shipping-batch-dialog";
 import { isPackMember, packMemberIds, packSizes } from "@/lib/pack";
 import { FilterChipDropdown, ToggleChip } from "@/components/filter-chips";
 import { filterRows } from "@/lib/search";
@@ -274,6 +276,34 @@ export function InventoryCard({
         </div>
       </div>
     </article>
+  );
+}
+
+/** While picking, a card carries a tick and a ring. Otherwise it is left exactly as it was. */
+function Pickable({
+  on,
+  ticked,
+  label,
+  onTick,
+  children,
+}: {
+  on: boolean;
+  ticked: boolean;
+  label: string;
+  onTick: () => void;
+  children: ReactNode;
+}) {
+  if (!on) return <>{children}</>;
+  return (
+    <div className={cn("relative grid min-w-0 rounded-3xl", ticked && "ring-2 ring-primary")}>
+      {children}
+      <Tick
+        label={label}
+        ticked={ticked}
+        onTick={onTick}
+        className="!absolute left-3 top-3 z-10 drop-shadow-md [&>input]:size-5 [&>input]:[color-scheme:light]"
+      />
+    </div>
   );
 }
 
@@ -657,6 +687,34 @@ function InventoryPage() {
   const shown = display.slice(0, visibleCount);
   const shownIds = shown.map(({ car }) => car.id);
 
+  // Picking several cars to edit at once. A tile standing for several copies picks them all.
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [batchOpen, setBatchOpen] = useState(false);
+  // What the dialog is editing, kept apart so clearing the ticks after a save cannot empty it.
+  const [batchIds, setBatchIds] = useState<string[]>([]);
+  const idsOf = (car: Diecast) => {
+    const g = showCollapsed && !expanded.has(car.id) && groups.find((x) => x.lead.id === car.id);
+    return g ? g.copies.map((c) => c.id) : [car.id];
+  };
+  const isPicked = (car: Diecast) => idsOf(car).every((id) => picked.includes(id));
+  const pick = (car: Diecast) => {
+    const ids = idsOf(car);
+    const off = isPicked(car);
+    setPicked((p) => (off ? p.filter((x) => !ids.includes(x)) : [...new Set([...p, ...ids])]));
+  };
+  const openCar = (car: Diecast) => (selecting ? pick(car) : openDrawer(car));
+  const stopSelecting = () => {
+    setSelecting(false);
+    setPicked([]);
+  };
+  const pickable = (car: Diecast) => ({
+    on: selecting,
+    ticked: selecting && isPicked(car),
+    label: `Select ${car.name || "car"}`,
+    onTick: () => pick(car),
+  });
+
   const chips = (
     <>
       {FILTERS.map((d) => (
@@ -715,6 +773,16 @@ function InventoryPage() {
   return (
     <div className="mx-auto max-w-[1600px] space-y-3 p-3 md:p-6">
       <PageHeading title="My Cars" subtitle={countCaption}>
+        <Button
+          size="sm"
+          variant="outline"
+          className="gap-1.5"
+          aria-pressed={selecting}
+          onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+        >
+          <Check className="size-4" />
+          {selecting ? "Done" : "Select"}
+        </Button>
         {/* The Refresh button on a single car, for all of them at once: every
             row that points at a catalogue entry takes that entry's description
             again. What you paid, who you bought it from and every date are
@@ -1052,35 +1120,35 @@ function InventoryPage() {
         <>
           {/* Re-sorted, the cards glide to their new places; an undone delete slides back in. */}
           <FlipList ids={shownIds} className={view === "blister" ? BLISTER_GRID_COLS : GRID_COLS}>
-            {shown.map(({ car: r, n, total, lead }, i) =>
-              view === "blister" ? (
-                <BlisterTile
-                  key={(r.id || "") + i}
-                  car={r}
-                  onOpen={() => openDrawer(r)}
-                  pack={
-                    sizeOfPack.has((r.catalogId || "").trim().toUpperCase())
-                      ? `${sizeOfPack.get((r.catalogId || "").trim().toUpperCase())} CARS`
-                      : undefined
-                  }
-                  overlay={<CarOverlay car={r} brandOnly />}
-                  showStatus={false}
-                  // The blister view is the packaging and its caption; the money is in the grid.
-                  foot={false}
-                />
-              ) : (
-                <InventoryCard
-                  key={(r.id || "") + i}
-                  car={r}
-                  copies={lead ? n : 1}
-                  copiesTotal={total}
-                  expanded={expanded.has(r.id)}
-                  onToggleCopies={() => toggleExpanded(r.id)}
-                  onOpen={() => openDrawer(r)}
-                  showStatus={false}
-                />
-              ),
-            )}
+            {shown.map(({ car: r, n, total, lead }, i) => (
+              <Pickable key={(r.id || "") + i} {...pickable(r)}>
+                {view === "blister" ? (
+                  <BlisterTile
+                    car={r}
+                    onOpen={() => openCar(r)}
+                    pack={
+                      sizeOfPack.has((r.catalogId || "").trim().toUpperCase())
+                        ? `${sizeOfPack.get((r.catalogId || "").trim().toUpperCase())} CARS`
+                        : undefined
+                    }
+                    overlay={<CarOverlay car={r} brandOnly />}
+                    showStatus={false}
+                    // The blister view is the packaging and its caption; the money is in the grid.
+                    foot={false}
+                  />
+                ) : (
+                  <InventoryCard
+                    car={r}
+                    copies={lead ? n : 1}
+                    copiesTotal={total}
+                    expanded={expanded.has(r.id)}
+                    onToggleCopies={() => toggleExpanded(r.id)}
+                    onOpen={() => openCar(r)}
+                    showStatus={false}
+                  />
+                )}
+              </Pickable>
+            ))}
           </FlipList>
           {shown.length === 0 && (
             <p className="card-elevated p-8 text-center text-sm text-muted-foreground">
@@ -1093,15 +1161,15 @@ function InventoryPage() {
           {/* Phones get the same rows as cards */}
           <FlipList ids={shownIds} className="space-y-2 md:hidden">
             {shown.map(({ car: r, n, lead }, i) => (
-              <CarListCard
-                showCost={false}
-                key={(r.id || "") + i}
-                car={r}
-                copies={lead ? n : 1}
-                copiesExpanded={expanded.has(r.id)}
-                onToggleCopies={() => toggleExpanded(r.id)}
-                onOpen={() => openDrawer(r)}
-              />
+              <Pickable key={(r.id || "") + i} {...pickable(r)}>
+                <CarListCard
+                  car={r}
+                  copies={lead ? n : 1}
+                  copiesExpanded={expanded.has(r.id)}
+                  onToggleCopies={() => toggleExpanded(r.id)}
+                  onOpen={() => openCar(r)}
+                />
+              </Pickable>
             ))}
             {shown.length === 0 && (
               <p className="card-elevated p-8 text-center text-sm text-muted-foreground">
@@ -1111,14 +1179,15 @@ function InventoryPage() {
           </FlipList>
 
           <div className="card-elevated hidden overflow-x-auto md:block max-h-[calc(100vh-10.5rem)] overflow-y-auto">
-            <table className="w-full min-w-[1160px] table-fixed text-sm">
+            <table className="w-full min-w-[1232px] table-fixed text-sm">
               <colgroup>
-                <col className="w-[18rem]" />
-                <col className="w-[10rem]" />
+                <col className="w-[15rem]" />
+                <col className="w-[9rem]" />
                 <col className="w-[7rem]" />
                 <col className="w-[7rem]" />
                 <col className="w-[9rem]" />
-                <col className="w-[8rem]" />
+                <col className="w-[9rem]" />
+                <col className="w-[7rem]" />
                 <col className="w-[7rem]" />
                 <col className="w-[7rem]" />
               </colgroup>
@@ -1129,6 +1198,7 @@ function InventoryPage() {
                   <th className="px-3 py-2.5 font-medium">Colour</th>
                   <th className="px-3 py-2.5 font-medium">Type</th>
                   <th className="px-3 py-2.5 font-medium">Status</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Cost / MRP</th>
                   <th className="px-3 py-2.5 font-medium">Seller</th>
                   <th className="px-3 py-2.5 font-medium">Order date</th>
                   <th className="px-3 py-2.5 font-medium">Received / Expected</th>
@@ -1139,8 +1209,9 @@ function InventoryPage() {
                 {shown.map(({ car: r, n, total, lead }, i) => (
                   <tr
                     key={r.id + i}
-                    onClick={() => openDrawer(r)}
+                    onClick={() => openCar(r)}
                     className={cn(
+                      selecting && isPicked(r) && "!bg-primary/10",
                       "cursor-pointer border-t border-border/60 hover:bg-primary/[0.06]",
                       // An opened-out copy is indented under the row it belongs
                       // to, so a group still reads as one thing.
@@ -1149,6 +1220,7 @@ function InventoryPage() {
                   >
                     <td className={cn("px-4 py-2.5 align-top", !lead && "pl-9")}>
                       <div className="flex min-w-0 items-center gap-2">
+                        {selecting && <Tick {...pickable(r)} />}
                         <span className="truncate font-medium">{r.name || "—"}</span>
                         <ChangedDot car={r} />
                         <CarMarks car={r} primary="chase" iconClassName="size-3.5" />
@@ -1183,6 +1255,9 @@ function InventoryPage() {
                     <td className="px-3 py-2.5 align-top">
                       <StatusPill status={r.status} />
                     </td>
+                    <td className="px-3 py-2.5 align-top">
+                      <CostCell car={r} />
+                    </td>
                     <td className="truncate px-3 py-2.5 align-top text-muted-foreground">
                       {r.seller || "—"}
                     </td>
@@ -1199,7 +1274,7 @@ function InventoryPage() {
                 ))}
                 {shown.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="p-10 text-center text-muted-foreground">
+                    <td colSpan={10} className="p-10 text-center text-muted-foreground">
                       No cars match those filters.
                     </td>
                   </tr>
@@ -1215,6 +1290,40 @@ function InventoryPage() {
           heading already says how many cars there are, and "scroll for more" is
           an instruction to do the thing you were already doing. */}
       <div ref={sentinelRef} aria-hidden className="h-px" />
+
+      {selecting && (
+        <SelectionBar label="Selected cars">
+          <span className="font-semibold tabular-nums">{picked.length} selected</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => setPicked(picked.length ? [] : rows.map((c) => c.id))}
+          >
+            {picked.length ? "Clear" : "Select all"}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            disabled={!picked.length}
+            onClick={() => {
+              setBatchIds(picked);
+              setBatchOpen(true);
+            }}
+          >
+            Edit
+          </Button>
+        </SelectionBar>
+      )}
+      {batchOpen && (
+        <ShippingBatchDialog
+          open
+          onOpenChange={setBatchOpen}
+          idField="id"
+          ids={batchIds}
+          onUpdated={stopSelecting}
+        />
+      )}
 
       <CarFormDialog open={addOpen} onOpenChange={setAddOpen} mode="add" />
     </div>

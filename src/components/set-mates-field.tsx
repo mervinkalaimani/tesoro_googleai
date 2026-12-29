@@ -4,9 +4,42 @@ import { CarThumb } from "@/components/car-thumb";
 import { Field, IosCard, useIosForm } from "@/components/form-parts";
 import { Combobox } from "@/components/ui/combobox";
 import { carNumberOf } from "@/lib/car-subline";
-import { catalogCarToDiecast } from "@/lib/catalog";
+import { makeBlankCar } from "@/lib/cars-store";
+import { catalogCarToDiecast, type CatalogCar } from "@/lib/catalog";
 import type { SetMate } from "@/lib/catalog-set";
+import type { Diecast } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+/**
+ * The set's other cars as new rows: the first car's seller, dates, status and Case / Mix, and the
+ * same discount on each one's own price. `iso` is a wishlist add, which has no price yet.
+ */
+export function setMateCars(first: Diecast, picks: CatalogCar[], iso = false): Diecast[] {
+  const ratio = first.mrp > 0 ? first.spent / first.mrp : 1;
+  return picks.map((entry): Diecast => {
+    const cost = iso ? 0 : Math.round((Number(entry.mrp) || 0) * ratio) || first.spent;
+    const paid = first.payment === "Paid" ? cost : 0;
+    return {
+      ...makeBlankCar(),
+      ...catalogCarToDiecast(entry),
+      id: "",
+      catalogId: entry.car_id,
+      caseNumber: first.caseNumber,
+      spent: cost,
+      mrp: Number(entry.mrp) || 0,
+      payment: first.payment,
+      paid,
+      balance: Math.max(0, cost - paid),
+      seller: first.seller,
+      status: first.status,
+      orderDate: first.orderDate,
+      orderMonth: first.orderMonth,
+      expectedDate: first.expectedDate,
+      date: first.date,
+      month: first.month,
+    };
+  });
+}
 
 /**
  * The rest of the set this car comes in, offered while you add it.

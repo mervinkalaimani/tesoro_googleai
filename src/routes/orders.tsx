@@ -1,3 +1,4 @@
+import { SelectionBar, Tick } from "@/components/selection";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -255,8 +256,12 @@ function ShipmentCard({
   onEdit,
   onOpenCar,
   onDeliver,
+  ticked,
+  onTick,
 }: {
   s: Shipment;
+  ticked: boolean;
+  onTick: () => void;
   onEdit: () => void;
   onOpenCar: (car: Diecast) => void;
   onDeliver?: () => void;
@@ -272,6 +277,7 @@ function ShipmentCard({
     <article className="card-elevated overflow-hidden">
       <header onClick={() => setCarsOpen((v) => !v)} className="cursor-pointer p-3">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          {s.groupId && <Tick label={`Select ${s.groupId}`} ticked={ticked} onTick={onTick} />}
           <h2 className="min-w-0">
             {/* The click is the header's; the button is there for keyboards and screen readers. */}
             <button
@@ -482,7 +488,11 @@ function OrdersTable({
   onOpenCar,
   onEdit,
   deliverer,
+  picked,
+  onTick,
 }: {
+  picked: string[];
+  onTick: (id: string) => void;
   sections: { title: string; items: Shipment[] }[];
   idLabel: "Order ID" | "Shipping ID";
   withAdvance: boolean;
@@ -509,7 +519,7 @@ function OrdersTable({
     return () => watch.disconnect();
   }, []);
   // Always there: ID, status, expected, total and, when anything is owed or paid, balance.
-  const idWidth = idLabel === "Order ID" ? 176 : 144;
+  const idWidth = idLabel === "Order ID" ? 204 : 172;
   let used = idWidth + 112 + 112 + 96 + (withAdvance ? 96 : 0);
   const has = { seller: false, cars: false, ordered: false, advance: false };
   for (const [name, px] of OPTIONAL_COLUMNS) {
@@ -588,13 +598,24 @@ function OrdersTable({
                 >
                   <td className={td}>
                     {/* The click is the row's; the button is there for keyboards and screen readers. */}
-                    <button
-                      type="button"
-                      aria-expanded={docked ? selected : open}
-                      className="block max-w-full cursor-pointer truncate rounded font-mono text-sm font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      {s.groupId || "Unassigned"}
-                    </button>
+                    <div className="flex items-center gap-3">
+                      {s.groupId ? (
+                        <Tick
+                          label={`Select ${s.groupId}`}
+                          ticked={picked.includes(s.groupId)}
+                          onTick={() => onTick(s.groupId)}
+                        />
+                      ) : (
+                        <span className="w-4 shrink-0" />
+                      )}
+                      <button
+                        type="button"
+                        aria-expanded={docked ? selected : open}
+                        className="block min-w-0 cursor-pointer truncate rounded font-mono text-sm font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        {s.groupId || "Unassigned"}
+                      </button>
+                    </div>
                   </td>
                   {has.seller && (
                     <td className={`${td} truncate font-semibold text-muted-foreground`}>
@@ -812,7 +833,14 @@ function OrdersPage() {
   const [selectedShippingId, setSelectedShippingId] = useState("");
   // Update order opens the order the card is: its own ID, and only delivered cars when the card shows them.
   const [batchHidesDelivered, setBatchHidesDelivered] = useState(false);
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [batchIds, setBatchIds] = useState<string[]>([]);
+  // A ticked ID means nothing once the page is grouped or filtered another way.
+  useEffect(() => setTicked([]), [groupBy, tab, seller]);
+  const tickOrder = (id: string) =>
+    setTicked((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id]));
   const editOrder = (x: Shipment) => {
+    setBatchIds([]);
     setSelectedShippingId(x.groupId);
     setBatchHidesDelivered(!x.items.some((r) => isInHand(r.status)));
     setBatchOpen(true);
@@ -1032,6 +1060,7 @@ function OrdersPage() {
           variant="outline"
           className="gap-1.5"
           onClick={() => {
+            setBatchIds([]);
             setSelectedShippingId("");
             setBatchHidesDelivered(false);
             setBatchOpen(true);
@@ -1163,6 +1192,8 @@ function OrdersPage() {
                 onSelect={(key) => setPanelKey((k) => (k === key ? null : key))}
                 onOpenCar={(car) => drawer.open(car)}
                 onEdit={editOrder}
+                picked={ticked}
+                onTick={tickOrder}
                 deliverer={deliverer}
               />
             ) : null}
@@ -1186,6 +1217,8 @@ function OrdersPage() {
                         key={s.key}
                         s={s}
                         onDeliver={deliverer(s)}
+                        ticked={ticked.includes(s.groupId)}
+                        onTick={() => tickOrder(s.groupId)}
                         onOpenCar={(car) => drawer.open(car)}
                         onEdit={() => editOrder(s)}
                       />
@@ -1212,9 +1245,42 @@ function OrdersPage() {
         </div>
       )}
 
+      {ticked.length > 0 && (
+        <SelectionBar label="Selected orders">
+          <span className="font-semibold tabular-nums">
+            {ticked.length} selected
+            <span className="font-normal text-muted-foreground">
+              {" · "}
+              {shipments
+                .filter((x) => ticked.includes(x.groupId))
+                .reduce((n, x) => n + x.items.length, 0)}{" "}
+              cars
+            </span>
+          </span>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setTicked([])}>
+            Clear
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              const chosen = shipments.filter((x) => ticked.includes(x.groupId));
+              setBatchIds(ticked);
+              setSelectedShippingId(ticked[0]);
+              setBatchHidesDelivered(!chosen.every((x) => x.delivered));
+              setBatchOpen(true);
+            }}
+          >
+            Edit
+          </Button>
+        </SelectionBar>
+      )}
+
       <ShippingBatchDialog
         open={batchOpen}
         onOpenChange={setBatchOpen}
+        ids={batchIds.length > 1 ? batchIds : undefined}
+        onUpdated={() => setTicked([])}
         initialShippingId={selectedShippingId}
         idField={groupBy === "order" ? "orderId" : "shippingId"}
         excludeAvailable={batchHidesDelivered}

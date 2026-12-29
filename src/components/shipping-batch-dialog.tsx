@@ -70,7 +70,9 @@ export interface ShippingBatchDialogProps {
    * only the field it groups and writes changes, so a car's order can be opened
    * and edited exactly the way its shipment already could.
    */
-  idField?: "shippingId" | "orderId";
+  idField?: "shippingId" | "orderId" | "id";
+  /** Two or more orders, or with idField "id" any cars, to edit together. */
+  ids?: string[];
 }
 
 export function ShippingBatchDialog({
@@ -81,13 +83,21 @@ export function ShippingBatchDialog({
   excludeAvailable = false,
   onUpdated,
   idField = "shippingId",
+  ids,
 }: ShippingBatchDialogProps) {
   const cars = useCars();
   const { catalog } = useCatalog();
   const { updateCarsByShippingId, bulkUpdateCars } = useCarsActions();
   const idLabel = idField === "orderId" ? "Order ID" : "Shipping ID";
   // Opened from an order's own card: it edits that order, with nothing to pick.
-  const locked = initialShippingId.trim() !== "";
+  // Several orders ticked on the page are edited as one batch: nothing to pick, and nothing is
+  // pre-filled, so only what is typed here is written to them.
+  const byCar = idField === "id";
+  const many = (ids?.length ?? 0) > (byCar ? 0 : 1);
+  const [newSeller, setNewSeller] = useState("");
+  const [newSpent, setNewSpent] = useState("");
+  const [newMrp, setNewMrp] = useState("");
+  const locked = many || initialShippingId.trim() !== "";
 
   const [selectedShippingId, setSelectedShippingId] = useState(initialShippingId);
   const [customShippingId, setCustomShippingId] = useState("");
@@ -209,19 +219,24 @@ export function ShippingBatchDialog({
     }
   }, [open, initialShippingId, shippingIdStats, selectedShippingId, scopedIds]);
 
-  const activeShippingId = useCustom ? customShippingId.trim() : selectedShippingId.trim();
+  const activeShippingId = many
+    ? ids!.join(", ")
+    : useCustom
+      ? customShippingId.trim()
+      : selectedShippingId.trim();
 
   // The cars this dialog is about — and, because the same rule is handed to the
   // store on apply, exactly the cars that will be written.
   const matchedCars = useMemo(() => {
     if (!activeShippingId) return [];
+    const wanted = new Set((many ? ids! : [activeShippingId]).map((id) => id.toLowerCase()));
     return cars.filter((c) => {
       if (hideDelivered && isInHand(c.status)) {
         return false;
       }
-      return (c[idField] || "").trim().toLowerCase() === activeShippingId.toLowerCase();
+      return wanted.has((c[idField] || "").trim().toLowerCase());
     });
-  }, [cars, activeShippingId, hideDelivered, idField]);
+  }, [cars, activeShippingId, hideDelivered, idField, many, ids]);
 
   // Pre-fill from whatever the batch already carries, but only when the batch
   // itself changes. Keyed on matchedCars it re-ran on every background refresh —
@@ -232,7 +247,7 @@ export function ShippingBatchDialog({
     const batch = matchedRef.current;
     if (batch.length === 0) return;
     const first = <K extends keyof Diecast>(key: K) =>
-      batch.map((c) => c[key]).find((v) => Boolean(v));
+      many ? undefined : batch.map((c) => c[key]).find((v) => Boolean(v));
 
     setNewExpectedDate(toDateInputValue(String(first("expectedDate") ?? "")));
     const placed = toDateInputValue(String(first("orderDate") ?? ""));
@@ -242,18 +257,27 @@ export function ShippingBatchDialog({
     // Payment is never carried from one order, or one visit, to the next.
     setNewPayment("keep");
     setPartialAmount("");
-    const current = normaliseStatus(String(first("status") ?? ""));
+    // Across several orders a status is only "current" when every car has it.
+    const statuses = new Set(batch.map((c) => normaliseStatus(c.status)));
+    const current = many
+      ? statuses.size === 1
+        ? [...statuses][0]
+        : ""
+      : normaliseStatus(String(first("status") ?? ""));
     setLoadedStatus(current);
     setNewStatus(current);
     setNewPartner(String(first("deliveryPartner") ?? ""));
     setNewTrackingId(String(first("trackingId") ?? ""));
-  }, [activeShippingId, hideDelivered, open]);
+  }, [activeShippingId, hideDelivered, open, many]);
 
   // A queue belongs to one order and one visit: switching batches, or reopening
   // the dialog, must not quietly carry cars into somewhere they were never
   // meant to go.
   useEffect(() => {
     setPendingCars([]);
+    setNewSeller("");
+    setNewSpent("");
+    setNewMrp("");
     setPickerOpen(false);
     setPickerQuery("");
     setNewCarSeed(null);
@@ -273,7 +297,11 @@ export function ShippingBatchDialog({
   const movesBack =
     statusChanged &&
     statusFlow.indexOf(newStatus as Status) >= 0 &&
-    statusFlow.indexOf(newStatus as Status) < statusFlow.indexOf(loadedStatus as Status);
+    matchedCars.some(
+      (c) =>
+        statusFlow.indexOf(newStatus as Status) <
+        statusFlow.indexOf(normaliseStatus(c.status) as Status),
+    );
 
   const orderDateChanged = Boolean(newOrderDate) && newOrderDate !== loadedOrderDate;
 
@@ -413,7 +441,10 @@ export function ShippingBatchDialog({
       orderDateChanged ||
       Boolean(newExpectedDate) ||
       updateTransitInfo ||
-      updateTracking;
+      updateTracking ||
+      Boolean(newSeller) ||
+      Boolean(newSpent) ||
+      Boolean(newMrp);
     if (!changesFields && pendingCars.length === 0) {
       setErrorMessage(
         "Please choose at least one field to change (Status, Order Date, Expected Date, Tracking, or Notes), or add a car to this order.",
@@ -445,6 +476,9 @@ export function ShippingBatchDialog({
       if (newExpectedDate) {
         updates.expectedDate = newExpectedDate;
       }
+      if (newSeller) updates.seller = newSeller;
+      if (newSpent) updates.spent = Number(newSpent) || 0;
+      if (newMrp) updates.mrp = Number(newMrp) || 0;
       if (updateTransitInfo) {
         updates.transitInfo = newTransitInfo;
       }
@@ -466,9 +500,10 @@ export function ShippingBatchDialog({
       // The scope goes with it so the store writes the same set this dialog
       // counted, rather than every car sharing the ID.
       const count = changesFields
-        ? await updateCarsByShippingId(activeShippingId, updates, {
+        ? await updateCarsByShippingId(many ? ids! : activeShippingId, updates, {
             excludeAvailable: hideDelivered,
             idField,
+            label: many ? `updating ${matchedCars.length} cars` : undefined,
           })
         : 0;
       const total = count + joined.length;
@@ -477,7 +512,9 @@ export function ShippingBatchDialog({
           ? `Added ${joined.length} car${joined.length === 1 ? "" : "s"} to "${activeShippingId}"${
               count ? ` and updated ${count} more` : ""
             }.`
-          : `Successfully updated ${count} car${count === 1 ? "" : "s"} in ${idLabel.toLowerCase()} "${activeShippingId}".`,
+          : byCar
+            ? `Updated ${count} car${count === 1 ? "" : "s"}.`
+            : `Successfully updated ${count} car${count === 1 ? "" : "s"} in ${idLabel.toLowerCase()} "${activeShippingId}".`,
       );
       setPendingCars([]);
       onUpdated?.(total, activeShippingId);
@@ -507,13 +544,20 @@ export function ShippingBatchDialog({
             <span className="grid size-6 shrink-0 place-items-center rounded-md bg-sky-500/15 text-sky-500">
               <Truck className="size-3.5" />
             </span>
-            Update order
+            {byCar
+              ? `Update ${ids!.length} car${ids!.length === 1 ? "" : "s"}`
+              : many
+                ? `Update ${ids!.length} orders`
+                : "Update order"}
           </DialogTitle>
           <DialogDescription>
-            {locked ? (
+            {byCar ? (
+              "Change their status, seller, cost, MRP, dates, payment, tracking and notes. Only what you change is written."
+            ) : locked ? (
               <>
                 Move <span className="font-mono text-foreground">{activeShippingId}</span> to a new
-                status, change its dates, tracking and notes across every car in it, or add cars.
+                status, change its dates, tracking and notes across every car in{" "}
+                {many ? "them. Only what you change is written." : "it, or add cars."}
               </>
             ) : (
               <>
@@ -591,7 +635,7 @@ export function ShippingBatchDialog({
                 </div>
               )}
 
-              {locked && activeShippingId && (
+              {locked && !byCar && activeShippingId && (
                 <div className="flex items-center gap-1.5 lg:col-start-1 lg:row-start-1">
                   <Package className="size-4 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 truncate text-base font-semibold text-foreground">
@@ -606,7 +650,10 @@ export function ShippingBatchDialog({
                 the record beside the fields. */}
               {activeShippingId && (
                 <aside className="space-y-2 self-start rounded-xl border border-border bg-muted/40 p-3 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-                  {/* Adding to the order comes first, above the list. It is the
+                  {/* A car joins one order, so there is nowhere to add it with several ticked. */}
+                  {!many && (
+                    <>
+                      {/* Adding to the order comes first, above the list. It is the
                     thing you came here to do that the list cannot do for you,
                     and at the bottom of a panel of fourteen cars it was below
                     the fold on every screen.
@@ -614,117 +661,119 @@ export function ShippingBatchDialog({
                     An order grows: a car you forgot, or one you had been hunting
                     for and have now actually bought, had no way in short of
                     editing it and retyping the batch ID by hand. */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="mr-auto text-xs text-muted-foreground">Add a car</span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="h-7 gap-1 px-2 text-xs"
-                      onClick={() => setPickerOpen((v) => !v)}
-                    >
-                      <Sparkles className="size-3" />
-                      From Catalogue
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="h-7 gap-1 px-2 text-xs"
-                      onClick={() => setNewCarSeed(seedNewCar())}
-                    >
-                      <Plus className="size-3" />
-                      Add New
-                    </Button>
-                  </div>
-
-                  {/* A link to the car's page: the wizard opens with what it read. */}
-                  <CarLinkField
-                    onFound={({ fields, imageUrl }) =>
-                      setNewCarSeed({
-                        ...seedNewCar(),
-                        ...fields,
-                        mrp: Number(fields.mrp) || 0,
-                        spent: Number(fields.mrp) || 0,
-                        expectedDate: fields.expectedDate ?? "",
-                        ...(imageUrl ? { imageUrl } : {}),
-                      })
-                    }
-                  />
-
-                  {pickerOpen && (
-                    <div className="space-y-1.5 rounded-lg border border-border bg-background p-2">
-                      <div className="relative">
-                        <Search className="pointer-events-none absolute left-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                          value={pickerQuery}
-                          onChange={(e) => setPickerQuery(e.target.value)}
-                          placeholder="Search the catalogue…"
-                          className="h-8 pl-7 text-xs"
-                          autoComplete="off"
-                        />
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="mr-auto text-xs text-muted-foreground">Add a car</span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 gap-1 px-2 text-xs"
+                          onClick={() => setPickerOpen((v) => !v)}
+                        >
+                          <Sparkles className="size-3" />
+                          From Catalogue
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 gap-1 px-2 text-xs"
+                          onClick={() => setNewCarSeed(seedNewCar())}
+                        >
+                          <Plus className="size-3" />
+                          Add New
+                        </Button>
                       </div>
-                      <div className="max-h-40 space-y-1 overflow-y-auto pr-1">
-                        {/* Your own ISO entries lead, because one of them being
+
+                      {/* A link to the car's page: the wizard opens with what it read. */}
+                      <CarLinkField
+                        onFound={({ fields, imageUrl }) =>
+                          setNewCarSeed({
+                            ...seedNewCar(),
+                            ...fields,
+                            mrp: Number(fields.mrp) || 0,
+                            spent: Number(fields.mrp) || 0,
+                            expectedDate: fields.expectedDate ?? "",
+                            ...(imageUrl ? { imageUrl } : {}),
+                          })
+                        }
+                      />
+
+                      {pickerOpen && (
+                        <div className="space-y-1.5 rounded-lg border border-border bg-background p-2">
+                          <div className="relative">
+                            <Search className="pointer-events-none absolute left-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground" />
+                            <Input
+                              value={pickerQuery}
+                              onChange={(e) => setPickerQuery(e.target.value)}
+                              placeholder="Search the catalogue…"
+                              className="h-8 pl-7 text-xs"
+                              autoComplete="off"
+                            />
+                          </div>
+                          <div className="max-h-40 space-y-1 overflow-y-auto pr-1">
+                            {/* Your own ISO entries lead, because one of them being
                           the car you just bought is the likeliest reason you
                           opened this — and because picking one updates the row
                           you already have instead of filing a second. */}
-                        {isoCandidates.map((car) => (
-                          <button
-                            key={car.id}
-                            type="button"
-                            onClick={() => setPendingCars((prev) => [...prev, car])}
-                            className="flex w-full items-center justify-between gap-2 rounded bg-muted/40 px-2 py-1.5 text-left text-xs hover:bg-muted"
-                          >
-                            {/* Name on its own line, brand and series under it:
+                            {isoCandidates.map((car) => (
+                              <button
+                                key={car.id}
+                                type="button"
+                                onClick={() => setPendingCars((prev) => [...prev, car])}
+                                className="flex w-full items-center justify-between gap-2 rounded bg-muted/40 px-2 py-1.5 text-left text-xs hover:bg-muted"
+                              >
+                                {/* Name on its own line, brand and series under it:
                               side by side this row was wider than a phone and
                               the name was the half that got truncated. */}
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate font-medium text-foreground">
-                                {car.name || `${car.make} ${car.model}`.trim() || "Unnamed car"}
-                              </span>
-                              {carSubLineParts(car).length > 0 && (
-                                <span className="block truncate text-xs text-muted-foreground">
-                                  {carSubLine(car)}
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate font-medium text-foreground">
+                                    {car.name || `${car.make} ${car.model}`.trim() || "Unnamed car"}
+                                  </span>
+                                  {carSubLineParts(car).length > 0 && (
+                                    <span className="block truncate text-xs text-muted-foreground">
+                                      {carSubLine(car)}
+                                    </span>
+                                  )}
                                 </span>
-                              )}
-                            </span>
-                            <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-primary">
-                              Wishlist
-                            </span>
-                            <Plus className="size-3 shrink-0 text-muted-foreground" />
-                          </button>
-                        ))}
-                        {/* Everything else. Picking one opens the wizard rather
+                                <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-primary">
+                                  Wishlist
+                                </span>
+                                <Plus className="size-3 shrink-0 text-muted-foreground" />
+                              </button>
+                            ))}
+                            {/* Everything else. Picking one opens the wizard rather
                           than queueing a row: the catalogue says what the car
                           is, not what you paid for it. */}
-                        {catalogCandidates.map((c) => (
-                          <button
-                            key={c.car_id}
-                            type="button"
-                            onClick={() => setNewCarSeed(seedFromCatalog(c))}
-                            className="flex w-full items-center justify-between gap-2 rounded bg-muted/40 px-2 py-1.5 text-left text-xs hover:bg-muted"
-                          >
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate font-medium text-foreground">
-                                {c.name || `${c.make} ${c.model}`.trim() || "Unnamed casting"}
-                              </span>
-                              <span className="block truncate text-xs text-muted-foreground">
-                                {carSubLine(catalogCarToCatalogueCar(c))}
-                              </span>
-                            </span>
-                            <Plus className="size-3 shrink-0 text-muted-foreground" />
-                          </button>
-                        ))}
-                        {isoCandidates.length === 0 && catalogCandidates.length === 0 && (
-                          <p className="px-1 py-2 text-center text-xs text-muted-foreground">
-                            {pickerQuery.trim().length >= 2
-                              ? "Nothing on your wishlist or in the catalogue matches that."
-                              : "Type a name to search — your wishlist shows first."}
-                          </p>
-                        )}
-                      </div>
-                    </div>
+                            {catalogCandidates.map((c) => (
+                              <button
+                                key={c.car_id}
+                                type="button"
+                                onClick={() => setNewCarSeed(seedFromCatalog(c))}
+                                className="flex w-full items-center justify-between gap-2 rounded bg-muted/40 px-2 py-1.5 text-left text-xs hover:bg-muted"
+                              >
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate font-medium text-foreground">
+                                    {c.name || `${c.make} ${c.model}`.trim() || "Unnamed casting"}
+                                  </span>
+                                  <span className="block truncate text-xs text-muted-foreground">
+                                    {carSubLine(catalogCarToCatalogueCar(c))}
+                                  </span>
+                                </span>
+                                <Plus className="size-3 shrink-0 text-muted-foreground" />
+                              </button>
+                            ))}
+                            {isoCandidates.length === 0 && catalogCandidates.length === 0 && (
+                              <p className="px-1 py-2 text-center text-xs text-muted-foreground">
+                                {pickerQuery.trim().length >= 2
+                                  ? "Nothing on your wishlist or in the catalogue matches that."
+                                  : "Type a name to search — your wishlist shows first."}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )}
 
                   {pendingCars.length > 0 && (
@@ -876,6 +925,39 @@ export function ShippingBatchDialog({
 
                 <div className="space-y-2">
                   <IosGroup>
+                    {many && (
+                      <IosRow label="Seller">
+                        <IosPicker
+                          label="Seller"
+                          placeholder="Leave as it is"
+                          allowNew
+                          clearable
+                          value={newSeller}
+                          onChange={setNewSeller}
+                          options={[...new Set(cars.map((c) => (c.seller || "").trim()))]
+                            .filter((v) => v && v.toUpperCase() !== "NA" && v !== "—")
+                            .sort()
+                            .map((v) => ({ value: v, label: v }))}
+                        />
+                      </IosRow>
+                    )}
+                    {many &&
+                      (
+                        [
+                          ["Cost paid", newSpent, setNewSpent],
+                          ["MRP", newMrp, setNewMrp],
+                        ] as const
+                      ).map(([label, value, set]) => (
+                        <IosRow key={label} label={label}>
+                          <IosInput
+                            label={label}
+                            inputMode="decimal"
+                            placeholder="₹ each, or leave as it is"
+                            value={value}
+                            onChange={(v) => set(v.replace(/[^0-9.]/g, ""))}
+                          />
+                        </IosRow>
+                      ))}
                     <IosRow label="Order date">
                       <div className="flex items-center justify-end gap-2">
                         {orderDateChanged && (

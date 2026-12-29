@@ -63,7 +63,7 @@ import { ensureAssortment } from "@/lib/assortments";
 import { catalogCarToCatalogueCar } from "@/lib/catalog";
 import { catalogCarToDiecast, diecastToCatalogCar, type CatalogCar } from "@/lib/catalog";
 import { setMates, setOf } from "@/lib/catalog-set";
-import { SetMatesField } from "@/components/set-mates-field";
+import { SetMatesField, setMateCars } from "@/components/set-mates-field";
 import { CarPhotoField } from "@/components/car-photo-field";
 import { MultipackField } from "@/components/multipack-field";
 import { isPackAssortment, packFromAssortment } from "@/lib/pack-assortments";
@@ -1882,30 +1882,7 @@ export function CarFormDialog({
     // same discount on each one's own price, and the same Case / Mix so they stay
     // together afterwards.
     if (mode === "add" && setPicks.length) {
-      const ratio = saved.mrp > 0 ? saved.spent / saved.mrp : 1;
-      const rest = setPicks.map((entry): Diecast => {
-        const cost = iso ? 0 : Math.round((Number(entry.mrp) || 0) * ratio) || saved.spent;
-        const paidFor = saved.payment === "Paid" ? cost : 0;
-        return {
-          ...makeBlankCar(),
-          ...catalogCarToDiecast(entry),
-          id: "",
-          catalogId: entry.car_id,
-          caseNumber: saved.caseNumber,
-          spent: cost,
-          mrp: Number(entry.mrp) || 0,
-          payment: saved.payment,
-          paid: paidFor,
-          balance: Math.max(0, cost - paidFor),
-          seller: saved.seller,
-          status: saved.status,
-          orderDate: saved.orderDate,
-          orderMonth: saved.orderMonth,
-          expectedDate: saved.expectedDate,
-          date: saved.date,
-          month: saved.month,
-        };
-      });
+      const rest = setMateCars(saved, setPicks, iso);
       bulkAddCars(rest);
       toast.success(
         `Added the ${rest.length} other ${rest.length === 1 ? "car" : "cars"} in the set too`,

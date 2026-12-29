@@ -144,6 +144,10 @@ export type ShippingBatchUpdates = {
   transitInfo?: string;
   deliveryPartner?: string;
   trackingId?: string;
+  seller?: string;
+  /** What each car cost, and its list price. */
+  spent?: number;
+  mrp?: number;
   /**
    * "settle" records the full cost as paid and zeroes the balance; "clear"
    * resets the paid amount to nothing; `{ partial }` says how much of the whole
@@ -188,7 +192,8 @@ export type ShippingBatchOptions = {
    * Which ID groups the batch. A shipping ID is the parcel a car turns up in;
    * an order ID is the purchase it came from, and the same dialog edits either.
    */
-  idField?: "shippingId" | "orderId";
+  /** "id" picks the cars themselves rather than the orders they are in. */
+  idField?: "shippingId" | "orderId" | "id";
 };
 
 /**
@@ -292,7 +297,7 @@ type Ctx = {
   /** `label` names the change in the undo button ("marking 3 cars delayed"). */
   bulkUpdateCars: (cars: Diecast[], label?: string) => void;
   updateCarsByShippingId: (
-    shippingId: string,
+    shippingId: string | string[],
     updates: ShippingBatchUpdates,
     options?: ShippingBatchOptions,
   ) => Promise<number>;
@@ -941,16 +946,21 @@ export function CarsProvider({ children }: { children: ReactNode }) {
 
   const updateCarsByShippingId = useCallback(
     async (
-      shippingId: string,
+      shippingId: string | string[],
       updates: ShippingBatchUpdates,
       options: ShippingBatchOptions = {},
     ): Promise<number> => {
-      const cleanId = (shippingId || "").trim();
-      if (!cleanId) return 0;
+      const cleanIds = new Set(
+        [shippingId]
+          .flat()
+          .map((id) => (id || "").trim().toLowerCase())
+          .filter(Boolean),
+      );
+      if (!cleanIds.size) return 0;
 
       const idField = options.idField ?? "shippingId";
       const matched = cars.filter((c) => {
-        if ((c[idField] || "").trim().toLowerCase() !== cleanId.toLowerCase()) return false;
+        if (!cleanIds.has((c[idField] || "").trim().toLowerCase())) return false;
         if (options.excludeAvailable && isInHand(c.status)) {
           return false;
         }
@@ -961,7 +971,7 @@ export function CarsProvider({ children }: { children: ReactNode }) {
       // A part payment is for the order, so it is shared out by cost; the last car takes the
       // rounding so the shares add up to exactly what was entered.
       const partial = typeof updates.payment === "object" ? updates.payment.partial : null;
-      const orderCost = matched.reduce((t, c) => t + (c.spent || 0), 0);
+      const orderCost = matched.reduce((t, c) => t + (updates.spent ?? (c.spent || 0)), 0);
       let sharedOut = 0;
       const updatedCars: Diecast[] = matched.map((car, i) => {
         const next: Diecast = { ...car };
@@ -990,6 +1000,15 @@ export function CarsProvider({ children }: { children: ReactNode }) {
         if (updates.expectedDate !== undefined && updates.expectedDate !== "") {
           next.expectedDate = updates.expectedDate;
         }
+        if (updates.mrp !== undefined) next.mrp = updates.mrp;
+        if (updates.spent !== undefined) {
+          next.spent = updates.spent;
+          if (next.payment === "Paid") next.paid = updates.spent;
+          // A car nothing was ever said about paying for does not start owing.
+          if (next.payment || next.paid || next.balance) {
+            next.balance = Math.max(0, updates.spent - (next.paid || 0));
+          }
+        }
         if (updates.payment === "settle") {
           next.paid = next.spent || 0;
           next.balance = 0;
@@ -1013,6 +1032,7 @@ export function CarsProvider({ children }: { children: ReactNode }) {
           next.payment =
             paid >= (next.spent || 0) && paid > 0 ? "Paid" : paid > 0 ? "Partial" : "Pending";
         }
+        if (updates.seller) next.seller = updates.seller.trim();
         if (updates.transitInfo !== undefined) {
           next.transitInfo = updates.transitInfo.trim();
         }
@@ -1037,7 +1057,10 @@ export function CarsProvider({ children }: { children: ReactNode }) {
         .map((w) => byId.get(w.id))
         .filter((c): c is Diecast => Boolean(c));
 
-      pushUndo(options.label ?? `updating ${cleanId}`, [...matched, ...alsoMoved]);
+      pushUndo(options.label ?? `updating ${[shippingId].flat().join(", ")}`, [
+        ...matched,
+        ...alsoMoved,
+      ]);
       commitCars(written);
 
       // Awaited rather than fired and forgotten: both callers announce "updated
