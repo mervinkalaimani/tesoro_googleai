@@ -13,7 +13,7 @@ import { ShippingBatchDialog } from "@/components/shipping-batch-dialog";
 import { isPackMember, packMemberIds, packSizes } from "@/lib/pack";
 import { FilterChipDropdown, ToggleChip } from "@/components/filter-chips";
 import { filterRows } from "@/lib/search";
-import { StatusPill, CostCell, CarListCard } from "@/components/cars-table";
+import { StatusPill, CostCell, CarListCard, advanceText } from "@/components/cars-table";
 import {
   CarMarkOverlay,
   CarMarks,
@@ -686,6 +686,10 @@ function InventoryPage() {
       : `${groups.length.toLocaleString()} castings · ${rows.length.toLocaleString()} cars`;
   const shown = display.slice(0, visibleCount);
   const shownIds = shown.map(({ car }) => car.id);
+  // The table's Advance column: a pre-order's payment note, or what has been part paid on any car.
+  const advanceOf = (car: Diecast) =>
+    advanceText(car) ?? (car.paid && car.balance ? `${inr(car.paid)} adv` : null);
+  const withAdvance = rows.some(advanceOf);
 
   // Picking several cars to edit at once. A tile standing for several copies picks them all.
   const [selecting, setSelecting] = useState(false);
@@ -1181,14 +1185,15 @@ function InventoryPage() {
           <div className="card-elevated hidden overflow-x-auto md:block max-h-[calc(100vh-10.5rem)] overflow-y-auto">
             <table className="w-full min-w-[1232px] table-fixed text-sm">
               <colgroup>
-                <col className="w-[15rem]" />
+                <col className="w-[13rem]" />
+                <col className="w-[8rem]" />
+                <col className="w-[6rem]" />
+                <col className="w-[6rem]" />
+                <col className="w-[8rem]" />
                 <col className="w-[9rem]" />
+                {withAdvance && <col className="w-[6.5rem]" />}
                 <col className="w-[7rem]" />
-                <col className="w-[7rem]" />
-                <col className="w-[9rem]" />
-                <col className="w-[9rem]" />
-                <col className="w-[7rem]" />
-                <col className="w-[7rem]" />
+                <col className="w-[6.5rem]" />
                 <col className="w-[7rem]" />
               </colgroup>
               <thead className="sticky top-0 z-20 bg-muted/95 backdrop-blur-xs text-left text-xs uppercase tracking-wide text-muted-foreground shadow-xs">
@@ -1199,6 +1204,7 @@ function InventoryPage() {
                   <th className="px-3 py-2.5 font-medium">Type</th>
                   <th className="px-3 py-2.5 font-medium">Status</th>
                   <th className="px-3 py-2.5 text-right font-medium">Cost / MRP</th>
+                  {withAdvance && <th className="px-3 py-2.5 text-right font-medium">Advance</th>}
                   <th className="px-3 py-2.5 font-medium">Seller</th>
                   <th className="px-3 py-2.5 font-medium">Order date</th>
                   <th className="px-3 py-2.5 font-medium">Received / Expected</th>
@@ -1256,8 +1262,13 @@ function InventoryPage() {
                       <StatusPill status={r.status} />
                     </td>
                     <td className="px-3 py-2.5 align-top">
-                      <CostCell car={r} />
+                      <CostCell car={r} showAdvance={false} />
                     </td>
+                    {withAdvance && (
+                      <td className="truncate px-3 py-2.5 text-right align-top tabular-nums text-muted-foreground">
+                        {advanceOf(r)?.replace(/ adv$/, "") ?? "—"}
+                      </td>
+                    )}
                     <td className="truncate px-3 py-2.5 align-top text-muted-foreground">
                       {r.seller || "—"}
                     </td>

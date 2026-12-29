@@ -84,12 +84,15 @@ export function CostCell({
   car: r,
   align = "right",
   showMrp = true,
+  showAdvance = true,
   spentOverride,
 }: {
   car: Diecast;
   align?: "right" | "left";
   /** Off where only the price matters, not how it compares with the MRP. */
   showMrp?: boolean;
+  /** Off where the advance has a column of its own. */
+  showAdvance?: boolean;
   /**
    * Spend from outside this row. My Cars collapses the copies of one casting
    * into a single line and passes the group's total, because what six Lightning
@@ -102,7 +105,7 @@ export function CostCell({
 }) {
   const spent = spentOverride ?? r.spent ?? 0;
   const mrp = showMrp && spentOverride === undefined ? r.mrp || 0 : 0;
-  const adv = advanceText(r);
+  const adv = showAdvance ? advanceText(r) : null;
 
   return (
     <div className={`min-w-0 ${align === "right" ? "text-right" : "text-left"}`}>
