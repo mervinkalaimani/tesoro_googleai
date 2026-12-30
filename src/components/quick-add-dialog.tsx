@@ -13,6 +13,7 @@ import { makeBlankCar, useCars, useCarsActions } from "@/lib/cars-store";
 import { carNumberOf } from "@/lib/car-subline";
 import type { Diecast } from "@/lib/types";
 import { deriveMonth } from "@/lib/date-utils";
+import { cn } from "@/lib/utils";
 import { inrPrice } from "@/lib/format";
 import { STATUSES, isInHand, isOpenOrder, statusLabel } from "@/lib/status";
 
@@ -239,10 +240,18 @@ export function QuickAddDialog({
     onClose();
   };
 
+  // Cars that come out with this one are suggested beside the form on a wide screen.
+  const beside = Boolean(thisSet);
+
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[92vh] gap-4 overflow-y-auto overflow-x-hidden sm:max-w-md [&>*]:min-w-0">
-        <div className="flex items-center gap-3 pr-6">
+      <DialogContent
+        className={cn(
+          "max-h-[92vh] gap-4 overflow-y-auto overflow-x-hidden sm:max-w-md [&>*]:min-w-0",
+          beside && "md:max-w-3xl md:grid-cols-2 md:items-start",
+        )}
+      >
+        <div className="col-span-full flex items-center gap-3 pr-6">
           <CarThumb
             car={car}
             className="size-16 shrink-0 overflow-hidden rounded-[calc(1.5rem-0.625rem)]"
@@ -367,26 +376,37 @@ export function QuickAddDialog({
               />
             </IosRow>
           </IosGroup>
+          <p className="text-xs text-muted-foreground">
+            Everything here is optional — fill in what you know, and the rest can wait.
+          </p>
         </div>
 
-        <p className="text-xs text-muted-foreground">
-          Everything here is optional — fill in what you know, and the rest can wait.
-        </p>
-
-        {thisSet && mateList.length > 0 && (
-          <SetMatesField
-            label={thisSet.label}
-            mates={mateList}
-            picked={mates}
-            onChange={setMatesPicked}
-            owned={owned}
-            mark={mark}
-            onMark={setMark}
-            markOptions={cases}
-          />
+        {thisSet && (
+          <section
+            aria-label="More from this set"
+            className="space-y-2 md:max-h-[60vh] md:overflow-y-auto"
+          >
+            <h3 className="text-xs text-muted-foreground">More from this set</h3>
+            {mateList.length > 0 ? (
+              <SetMatesField
+                label={thisSet.label}
+                mates={mateList}
+                picked={mates}
+                onChange={setMatesPicked}
+                owned={owned}
+                mark={mark}
+                onMark={setMark}
+                markOptions={cases}
+              />
+            ) : (
+              <p className="rounded-xl border border-border/60 px-3.5 py-3 text-sm text-muted-foreground">
+                The catalogue has no other car from {thisSet.label} yet.
+              </p>
+            )}
+          </section>
         )}
 
-        <div className="flex items-center justify-between gap-2">
+        <div className="col-span-full flex items-center justify-between gap-2">
           <Button
             type="button"
             variant="ghost"

@@ -2,6 +2,7 @@ import { Check } from "lucide-react";
 
 import { CarThumb } from "@/components/car-thumb";
 import { Field, IosCard, useIosForm } from "@/components/form-parts";
+import { IosGroup, IosPicker, IosRow } from "@/components/ios-field";
 import { Combobox } from "@/components/ui/combobox";
 import { carNumberOf } from "@/lib/car-subline";
 import { makeBlankCar } from "@/lib/cars-store";
@@ -142,19 +143,36 @@ export function SetMatesField({
         })}
       </ul>
 
-      <IosCard>
-        <Field label="Case / Mix">
-          <Combobox
-            clearable
-            value={mark}
-            onChange={onMark}
-            options={markOptions}
-            placeholder={label}
-            searchPlaceholder="Search cases, or type a new one…"
-            ariaLabel="Case or mix for the set"
-          />
-        </Field>
-      </IosCard>
+      {ios ? (
+        <IosCard>
+          <Field label="Case / Mix">
+            <Combobox
+              clearable
+              value={mark}
+              onChange={onMark}
+              options={markOptions}
+              placeholder={label}
+              searchPlaceholder="Search cases, or type a new one…"
+              ariaLabel="Case or mix for the set"
+            />
+          </Field>
+        </IosCard>
+      ) : (
+        // Outside the full form the card above clips its own label, so this is a plain row.
+        <IosGroup>
+          <IosRow label="Case / Mix">
+            <IosPicker
+              label="Case or mix"
+              value={mark}
+              onChange={onMark}
+              options={markOptions.map((v) => ({ value: v, label: v }))}
+              placeholder={label}
+              allowNew
+              clearable
+            />
+          </IosRow>
+        </IosGroup>
+      )}
       <p className={cn("text-xs text-muted-foreground", ios && "px-4")}>
         {picked.length > 0
           ? `Each ticked car is added with this car's seller, dates and status, at the same discount on its own price. The set is marked "${mark.trim() || label}" on all ${picked.length + 1}.`
