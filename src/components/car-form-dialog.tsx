@@ -1244,7 +1244,14 @@ function CarForm({
     [catalog, thisSet, existingCatalogMatch],
   );
   const ownedIds = useMemo(
-    () => new Set(cars.map((c) => (c.catalogId || "").toUpperCase()).filter(Boolean)),
+    // Not the wishlist: those are still being looked for.
+    () =>
+      new Set(
+        cars
+          .filter((c) => !statusIsIso(c.status))
+          .map((c) => (c.catalogId || "").toUpperCase())
+          .filter(Boolean),
+      ),
     [cars],
   );
   // Another set, another list of ticks.

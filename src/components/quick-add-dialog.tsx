@@ -15,7 +15,7 @@ import type { Diecast } from "@/lib/types";
 import { deriveMonth } from "@/lib/date-utils";
 import { cn } from "@/lib/utils";
 import { inrPrice } from "@/lib/format";
-import { STATUSES, isInHand, isOpenOrder, statusLabel } from "@/lib/status";
+import { STATUSES, isInHand, isIso, isOpenOrder, statusLabel } from "@/lib/status";
 
 /** What you can be doing with a car you are adding. Wishlist has its own button. */
 const STATUS_CHOICES = STATUSES.filter((s) => s !== "ISO").map((s) => ({
@@ -181,7 +181,14 @@ export function QuickAddDialog({
     [catalog, thisSet, entry],
   );
   const owned = useMemo(
-    () => new Set(cars.map((c) => (c.catalogId || "").toUpperCase()).filter(Boolean)),
+    // A wishlisted car is one you are still looking for, not one you have.
+    () =>
+      new Set(
+        cars
+          .filter((c) => !isIso(c.status))
+          .map((c) => (c.catalogId || "").toUpperCase())
+          .filter(Boolean),
+      ),
     [cars],
   );
   const cases = useMemo(

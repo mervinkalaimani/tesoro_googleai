@@ -27,6 +27,7 @@ import { AddAnotherCarDialog } from "@/components/add-another-car-dialog";
 import { CarThumb } from "@/components/car-thumb";
 import { useCars } from "@/lib/cars-store";
 import { matchScannedCar } from "@/lib/scan-match";
+import { isIso } from "@/lib/status";
 import type { Diecast } from "@/lib/types";
 import { useAuth } from "@/lib/auth-store";
 import { scansLeft } from "@/lib/tiers";
@@ -107,7 +108,15 @@ export function CarScanDialog({
    * against the row that exists keeps the catalogue ID — so the two copies are
    * one casting owned twice rather than two castings with the same name.
    */
-  const already = useMemo(() => matchScannedCar(found, cars), [found, cars]);
+  // Not the wishlist: a car you are looking for is not one you have.
+  const already = useMemo(
+    () =>
+      matchScannedCar(
+        found,
+        cars.filter((c) => !isIso(c.status)),
+      ),
+    [found, cars],
+  );
 
   /** The live camera, when one is running. Null the rest of the time. */
   const [cam, setCam] = useState<MediaStream | null>(null);
@@ -450,9 +459,7 @@ export function CarScanDialog({
                         onCheckedChange={() => toggle(f.key)}
                         aria-label={`Use the scanned ${f.label.toLowerCase()}`}
                       />
-                      <span className="w-24 shrink-0 text-xs text-muted-foreground">
-                        {f.label}
-                      </span>
+                      <span className="w-24 shrink-0 text-xs text-muted-foreground">{f.label}</span>
                       <span className="min-w-0 flex-1 truncate text-sm font-medium">
                         {found?.[f.key]}
                       </span>

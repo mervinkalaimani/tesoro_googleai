@@ -33,6 +33,7 @@ import { makeBlankCar, useCars, useCarsActions } from "@/lib/cars-store";
 import { daysAgo, parseDMY } from "@/lib/format";
 import { isPackMember, packMemberIds } from "@/lib/pack";
 import { isPreOrder } from "@/lib/status-order";
+import { isIso } from "@/lib/status";
 import { loadTaste, ownedCandidates, saveTaste, topValues, type Taste } from "@/lib/taste";
 import type { Diecast } from "@/lib/types";
 import { useApp } from "@/lib/store";
@@ -307,7 +308,13 @@ export function WelcomeWizard({ onDone }: { onDone: () => void }) {
   }, [castings, taste.brands, taste.makes, makeQuery]);
 
   const owned = useMemo(
-    () => new Set(cars.map((c) => (c.catalogId || "").trim().toUpperCase()).filter(Boolean)),
+    () =>
+      new Set(
+        cars
+          .filter((c) => !isIso(c.status))
+          .map((c) => (c.catalogId || "").trim().toUpperCase())
+          .filter(Boolean),
+      ),
     [cars],
   );
 
