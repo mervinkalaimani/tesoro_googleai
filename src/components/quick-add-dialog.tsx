@@ -35,6 +35,30 @@ function topValues<T extends string | number>(values: T[], max: number): T[] {
     .map(([v]) => v);
 }
 
+/** An amount to type. Boxed, unlike the other rows: as bare grey text a price read as
+ *  already filled in, not somewhere to type a new one. */
+function PriceBox({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label className="flex h-9 w-28 shrink-0 cursor-text items-center rounded-lg border border-input bg-background px-2.5 focus-within:ring-2 focus-within:ring-ring">
+      <IosInput
+        label={label}
+        inputMode="decimal"
+        placeholder="Type price"
+        value={value}
+        onChange={(v) => onChange(v.replace(/[^0-9.]/g, ""))}
+      />
+    </label>
+  );
+}
+
 /**
  * Adding a car from the Catalogue, without the whole form.
  *
@@ -72,6 +96,7 @@ export function QuickAddDialog({
   const [pickedId, setPickedId] = useState("");
   const [status, setStatus] = useState("In Hand");
   const [spent, setSpent] = useState("");
+  const [mrp, setMrp] = useState("");
   const [payment, setPayment] = useState("");
   const [advance, setAdvance] = useState("");
   const [seller, setSeller] = useState("");
@@ -98,6 +123,11 @@ export function QuickAddDialog({
     setSeller("");
     setOrderDate(today());
   }, [first, preOrder]);
+
+  // The catalogue's retail price to start from, per box, and yours to correct.
+  useEffect(() => {
+    setMrp(entry?.mrp ? String(entry.mrp) : "");
+  }, [first, entry?.car_id, entry?.mrp]);
 
   // The date field changes meaning with the status, and so does its default.
   useEffect(() => {
@@ -127,6 +157,19 @@ export function QuickAddDialog({
       label: v === mrp ? `MRP ₹${v.toLocaleString("en-IN")}` : `₹${v.toLocaleString("en-IN")}`,
     }));
   }, [cars, entry?.brand, entry?.mrp]);
+
+  // The retail prices this brand is sold at: this casting's, then the commonest ones.
+  const mrpChoices = useMemo(() => {
+    const own = Math.round(Number(entry?.mrp) || 0);
+    const brand = catalog
+      .filter((c) => c.brand === entry?.brand)
+      .map((c) => Math.round(Number(c.mrp) || 0))
+      .filter((v) => v > 0);
+    const values = new Set([...(own > 0 ? [own] : []), ...topValues(brand, 6)]);
+    return [...values]
+      .sort((a, b) => a - b)
+      .map((v) => ({ value: String(v), label: `₹${v.toLocaleString("en-IN")}` }));
+  }, [catalog, entry?.brand, entry?.mrp]);
 
   // The other cars of the set this one comes in, offered as ticks.
   const [mates, setMatesPicked] = useState<string[]>([]);
@@ -168,7 +211,7 @@ export function QuickAddDialog({
       id: "",
       catalogId: entry.car_id,
       spent: cost,
-      mrp: Number(entry.mrp) || 0,
+      mrp: Number(mrp) || 0,
       status,
       payment,
       seller: seller.trim(),
@@ -218,6 +261,7 @@ export function QuickAddDialog({
         {/* The phone form, the way iOS Settings lays one out: the label on the left, the
             answer on the right, the choices in a pop-up menu. */}
         <div className="min-w-0 space-y-2.5">
+          {/* What you are adding. */}
           <IosGroup>
             {boxes.length > 0 && (
               <IosRow label="Which one">
@@ -232,7 +276,32 @@ export function QuickAddDialog({
                 />
               </IosRow>
             )}
-            <IosRow label="What it cost">
+            <IosRow label="Status">
+              <IosPicker
+                label="Status"
+                value={status}
+                onChange={setStatus}
+                options={STATUS_CHOICES}
+              />
+            </IosRow>
+          </IosGroup>
+          {/* The money, retail first and then yours. */}
+          <IosGroup>
+            <IosRow label="MRP">
+              <div className="flex items-center justify-end gap-3">
+                {mrpChoices.length > 0 && (
+                  <IosPicker
+                    label="Usual MRPs"
+                    value={mrpChoices.some((q) => q.value === mrp) ? mrp : ""}
+                    onChange={setMrp}
+                    options={mrpChoices}
+                    placeholder="Choose"
+                  />
+                )}
+                <PriceBox label="MRP" value={mrp} onChange={setMrp} />
+              </div>
+            </IosRow>
+            <IosRow label="Buying price">
               {/* The usual prices (this casting's MRP, then what you have paid before) in a picker,
                   and a box to type one that is not on the list. Either sets the same amount. */}
               <div className="flex items-center justify-end gap-3">
@@ -245,48 +314,8 @@ export function QuickAddDialog({
                     placeholder="Choose"
                   />
                 )}
-                {/* Boxed, unlike the other rows: as bare grey text it read as a price
-                    already filled in, not somewhere to type a new one. */}
-                <label className="flex h-9 w-28 shrink-0 cursor-text items-center rounded-lg border border-input bg-background px-2.5 focus-within:ring-2 focus-within:ring-ring">
-                  <IosInput
-                    label="What it cost"
-                    inputMode="decimal"
-                    placeholder="Type price"
-                    value={spent}
-                    onChange={(v) => setSpent(v.replace(/[^0-9.]/g, ""))}
-                  />
-                </label>
+                <PriceBox label="Buying price" value={spent} onChange={setSpent} />
               </div>
-            </IosRow>
-            <IosRow label="Status">
-              <IosPicker
-                label="Status"
-                value={status}
-                onChange={setStatus}
-                options={STATUS_CHOICES}
-              />
-            </IosRow>
-            <IosRow label="Order date">
-              <IosInput label="Order date" type="date" value={orderDate} onChange={setOrderDate} />
-            </IosRow>
-            <IosRow label={open ? "Expected on" : "Arrived on"}>
-              <IosInput
-                label={open ? "Expected on" : "Arrived on"}
-                type="date"
-                value={dayOn}
-                onChange={setDayOn}
-              />
-            </IosRow>
-            <IosRow label="Seller">
-              <IosPicker
-                label="Seller"
-                value={seller}
-                onChange={setSeller}
-                options={quickSellers.map((s) => ({ value: s, label: s }))}
-                placeholder="Who you bought it from"
-                allowNew
-                clearable
-              />
             </IosRow>
             <IosRow label="Payment">
               <IosPicker
@@ -312,6 +341,31 @@ export function QuickAddDialog({
                 />
               </IosRow>
             )}
+          </IosGroup>
+          {/* Who from, and when. */}
+          <IosGroup>
+            <IosRow label="Seller">
+              <IosPicker
+                label="Seller"
+                value={seller}
+                onChange={setSeller}
+                options={quickSellers.map((s) => ({ value: s, label: s }))}
+                placeholder="Who you bought it from"
+                allowNew
+                clearable
+              />
+            </IosRow>
+            <IosRow label="Order date">
+              <IosInput label="Order date" type="date" value={orderDate} onChange={setOrderDate} />
+            </IosRow>
+            <IosRow label={open ? "Expected on" : "Arrived on"}>
+              <IosInput
+                label={open ? "Expected on" : "Arrived on"}
+                type="date"
+                value={dayOn}
+                onChange={setDayOn}
+              />
+            </IosRow>
           </IosGroup>
         </div>
 
