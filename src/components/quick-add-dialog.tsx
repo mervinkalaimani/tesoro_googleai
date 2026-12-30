@@ -245,15 +245,17 @@ export function QuickAddDialog({
                     placeholder="Choose"
                   />
                 )}
-                <div className="w-20 shrink-0">
+                {/* Boxed, unlike the other rows: as bare grey text it read as a price
+                    already filled in, not somewhere to type a new one. */}
+                <label className="flex h-9 w-28 shrink-0 cursor-text items-center rounded-lg border border-input bg-background px-2.5 focus-within:ring-2 focus-within:ring-ring">
                   <IosInput
                     label="What it cost"
                     inputMode="decimal"
-                    placeholder={entry.mrp ? `₹ ${entry.mrp}` : "₹"}
+                    placeholder="Type price"
                     value={spent}
                     onChange={(v) => setSpent(v.replace(/[^0-9.]/g, ""))}
                   />
-                </div>
+                </label>
               </div>
             </IosRow>
             <IosRow label="Status">
