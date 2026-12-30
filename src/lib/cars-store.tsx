@@ -1,4 +1,4 @@
-import { isInHand } from "@/lib/status";
+import { isInHand, isIso } from "@/lib/status";
 import {
   createContext,
   useCallback,
@@ -13,7 +13,7 @@ import type { Diecast } from "@/lib/types";
 import { deriveMonth } from "@/lib/date-utils";
 import { allShippingIdFixes, resyncShippingIds, shippingInputsChanged } from "@/lib/shipping-id";
 import { allOrderIdFixes, orderInputsChanged, resyncOrderIds } from "@/lib/order-id";
-import { assignCarIds, catalogIdFor } from "@/lib/car-id";
+import { assignCarIds, catalogIdFor, withCatalogId } from "@/lib/car-id";
 import { sortCars } from "@/lib/status-order";
 import { canonicaliseSpellings } from "@/lib/canonical-spellings";
 import { useAuth } from "@/lib/auth-store";
@@ -791,6 +791,43 @@ export function CarsProvider({ children }: { children: ReactNode }) {
     [carCeiling, isGuest, cars.length],
   );
 
+  /** The wishlist rows these adds answer: same casting, and no longer to be looked for. */
+  const wishesFor = useCallback(
+    (added: Diecast[]) => {
+      const idOf = (c: Diecast) => (withCatalogId(c).catalogId || "").toUpperCase();
+      const got = new Set(added.filter((c) => !isIso(c.status) && c.catalogId).map((c) => idOf(c)));
+      if (!got.size) return [];
+      // The overlay, not `cars`: a wish converted a moment ago is a car now, and stays.
+      return cars.filter((c) => {
+        const now = overlayRef.current.updated[c.id] ?? c;
+        return isIso(now.status) && got.has(idOf(now));
+      });
+    },
+    [cars],
+  );
+
+  const dropWishes = useCallback(
+    (prev: Overlay, wishes: Diecast[]): Overlay => {
+      if (!wishes.length) return prev;
+      const ids = new Set(wishes.map((c) => c.id));
+      if (!isGuest) {
+        for (const id of ids) {
+          void deleteCarFromSupabase(id).then((res) => {
+            if (res.success) return;
+            console.error("Supabase wishlist delete failed:", res.error);
+            toast.error("Still on your wishlist in the database", { description: res.error });
+          });
+        }
+      }
+      return {
+        added: prev.added.filter((c) => !ids.has(c.id)),
+        updated: Object.fromEntries(Object.entries(prev.updated).filter(([id]) => !ids.has(id))),
+        deleted: [...prev.deleted, ...[...ids].filter((id) => !prev.deleted.includes(id))],
+      };
+    },
+    [isGuest],
+  );
+
   const addCar = useCallback(
     (car: Diecast): Diecast | null => {
       if (refusedByLimit(1)) return null;
@@ -820,15 +857,20 @@ export function CarsProvider({ children }: { children: ReactNode }) {
         .slice(1)
         .map((w) => byId.get(w.id))
         .filter((c): c is Diecast => Boolean(c));
-      pushUndo(`adding “${next.name || next.model || "the car"}”`, movedBefore, [next.id]);
+      const wishes = wishesFor([next]);
+      pushUndo(
+        `adding “${next.name || next.model || "the car"}”`,
+        [...movedBefore, ...wishes],
+        [next.id],
+      );
 
-      const prev = overlayRef.current;
+      const prev = dropWishes(overlayRef.current, wishes);
       commit(applyRows({ ...prev, added: [next, ...prev.added] }, written.slice(1)));
       void persist(written, "addCar");
       if (next.imageUrl) void syncUserCarImageToCatalog(next, next.imageUrl);
       return next;
     },
-    [commit, cars, persist, pushUndo, refusedByLimit],
+    [commit, cars, persist, pushUndo, refusedByLimit, wishesFor, dropWishes],
   );
 
   const bulkAddCars = useCallback(
@@ -858,12 +900,13 @@ export function CarsProvider({ children }: { children: ReactNode }) {
       const moved = written.filter((c) => !addedIdSet.has(c.id));
 
       const byId = new Map(cars.map((c) => [c.id, c]));
+      const wishes = wishesFor(fresh);
       pushUndo(
         `adding ${fresh.length} car${fresh.length === 1 ? "" : "s"}`,
-        moved.map((m) => byId.get(m.id)).filter((c): c is Diecast => Boolean(c)),
+        [...moved.map((m) => byId.get(m.id)).filter((c): c is Diecast => Boolean(c)), ...wishes],
         fresh.map((c) => c.id),
       );
-      const prev = overlayRef.current;
+      const prev = dropWishes(overlayRef.current, wishes);
       commit(applyRows({ ...prev, added: [...fresh, ...prev.added] }, moved));
       // Previously omitted entirely, so a bulk import lived in localStorage and
       // nowhere else.
@@ -873,7 +916,7 @@ export function CarsProvider({ children }: { children: ReactNode }) {
       }
       return fresh;
     },
-    [commit, persist, cars, pushUndo, refusedByLimit],
+    [commit, persist, cars, pushUndo, refusedByLimit, wishesFor, dropWishes],
   );
 
   const updateCar = useCallback(
