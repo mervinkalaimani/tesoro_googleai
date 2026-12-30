@@ -1034,10 +1034,10 @@ html[data-glow="off"] body::before {
   display: none;
 }
 
-/* RevealOnScroll: a glass card waits unseen until it scrolls into view, then
-   rises into place; the delay is set per card so a row of them arrives in turn. */
+/* RevealOnScroll: a glass card waits a step low until it scrolls into view, then
+   rises into place; the delay is set per card so a row of them arrives in turn.
+   Never hidden: a card waiting its turn must not read as an empty space. */
 .reveal {
-  opacity: 0;
   transform: translateY(16px);
 }
 .reveal.reveal-in {
@@ -1046,11 +1046,9 @@ html[data-glow="off"] body::before {
 }
 @keyframes reveal-up {
   from {
-    opacity: 0;
     transform: translateY(16px);
   }
   to {
-    opacity: 1;
     transform: none;
   }
 }

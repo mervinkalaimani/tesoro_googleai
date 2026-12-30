@@ -45,7 +45,7 @@ export function RevealOnScroll() {
       io.observe(el);
       // Fail open: a card that is still hidden a moment after it mounted is shown anyway. On a
       // phone the observer can be late (a busy page, the app brought back from the background),
-      // and a card waiting for it is a blank space where a car should be.
+      // and a card waiting for it sits out of line with the others.
       window.setTimeout(() => {
         if (el.isConnected && !el.classList.contains("reveal-in")) {
           io.unobserve(el);
