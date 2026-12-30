@@ -32,6 +32,7 @@ import { deriveMonth, toDateInputValue } from "@/lib/date-utils";
 import { DELIVERY_PARTNER_NAMES } from "@/lib/tracking";
 import { TrackingLink } from "@/components/tracking-link";
 import { cn } from "@/lib/utils";
+import { inrFull, inrPriceFull } from "@/lib/format";
 import { CarThumb } from "@/components/car-thumb";
 import { carNumberOf } from "@/lib/car-subline";
 import {
@@ -237,6 +238,20 @@ export function ShippingBatchDialog({
       return wanted.has((c[idField] || "").trim().toLowerCase());
     });
   }, [cars, activeShippingId, hideDelivered, idField, many, ids]);
+
+  // What the ticked cars hold now, shown in the empty fields: typing is still what writes.
+  const sellers = new Set(matchedCars.map((c) => (c.seller || "").trim()));
+  const sellerNow =
+    sellers.size > 1 ? `Mixed · ${sellers.size} sellers` : [...sellers][0] || "Not set";
+  const priceNow = (key: "spent" | "mrp") => {
+    const values = matchedCars.map((c) => Number(c[key]) || 0);
+    // Cost is masked when "Hide cost information" is on; MRP is not the person's own price.
+    const money = key === "spent" ? inrFull : inrPriceFull;
+    const low = Math.min(...values);
+    const high = Math.max(...values);
+    if (low !== high) return `Mixed · ${money(low)} to ${money(high)}`;
+    return low ? `${money(low)} each` : "Not set";
+  };
 
   // Pre-fill from whatever the batch already carries, but only when the batch
   // itself changes. Keyed on matchedCars it re-ran on every background refresh —
@@ -853,6 +868,17 @@ export function ShippingBatchDialog({
                                 .filter(Boolean)
                                 .join(" · ")}
                             </div>
+                            {many && (
+                              <div className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                                {[
+                                  car.seller,
+                                  car.spent ? `Paid ${inrFull(car.spent)}` : "",
+                                  car.mrp ? `MRP ${inrPriceFull(car.mrp)}` : "",
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </div>
+                            )}
                           </div>
                         </li>
                       ))}
@@ -929,7 +955,7 @@ export function ShippingBatchDialog({
                       <IosRow label="Seller">
                         <IosPicker
                           label="Seller"
-                          placeholder="Leave as it is"
+                          placeholder={sellerNow}
                           allowNew
                           clearable
                           value={newSeller}
@@ -944,15 +970,15 @@ export function ShippingBatchDialog({
                     {many &&
                       (
                         [
-                          ["Cost paid", newSpent, setNewSpent],
-                          ["MRP", newMrp, setNewMrp],
+                          ["Cost paid", newSpent, setNewSpent, "spent"],
+                          ["MRP", newMrp, setNewMrp, "mrp"],
                         ] as const
-                      ).map(([label, value, set]) => (
+                      ).map(([label, value, set, key]) => (
                         <IosRow key={label} label={label}>
                           <IosInput
                             label={label}
                             inputMode="decimal"
-                            placeholder="₹ each, or leave as it is"
+                            placeholder={priceNow(key)}
                             value={value}
                             onChange={(v) => set(v.replace(/[^0-9.]/g, ""))}
                           />
