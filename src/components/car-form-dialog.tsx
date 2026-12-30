@@ -143,6 +143,7 @@ import {
   BookOpen,
   Link2,
   Lock,
+  Plus,
 } from "lucide-react";
 
 const STATUS_OPTIONS = STATUSES;
@@ -488,7 +489,25 @@ const WIZARD_STEPS = [
 ];
 const LAST_STEP = WIZARD_STEPS.length;
 
-export function CarFormDialog({
+/** The form, started over from blank each time "Add & add another" saves. */
+export function CarFormDialog(props: Omit<React.ComponentProps<typeof CarForm>, "onAgain">) {
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    if (!props.open) setRound(0);
+  }, [props.open]);
+  // Only a plain add: a caller waiting on the saved car, or one that seeded it, expects one car.
+  const repeatable = props.mode === "add" && !props.initial && !props.onSaved;
+  return (
+    <CarForm
+      key={round}
+      {...props}
+      {...(round ? { prefill: null, prefillStatus: "", startWithScan: false } : {})}
+      onAgain={repeatable ? () => setRound((r) => r + 1) : undefined}
+    />
+  );
+}
+
+function CarForm({
   open,
   onOpenChange,
   initial,
@@ -502,7 +521,9 @@ export function CarFormDialog({
   onSaved,
   draftScope,
   startWithScan = false,
+  onAgain,
 }: {
+  onAgain?: () => void;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   initial?: Diecast | null;
@@ -1599,6 +1620,8 @@ export function CarFormDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Read now: the event is gone once anything is awaited.
+    const again = (e.nativeEvent as SubmitEvent).submitter?.hasAttribute("data-again");
     // Nothing submits a half-walked wizard. The footer's last button is the only
     // way to catalogue a car, and it only exists on the summary — so a submit
     // arriving from anywhere else (a stray Enter, a browser autofill) is not an
@@ -1893,7 +1916,8 @@ export function CarFormDialog({
     // The car is saved; the draft has nothing left to protect.
     clearDraft(draftKey);
     setRestored(false);
-    onOpenChange(false);
+    if (again && onAgain) onAgain();
+    else onOpenChange(false);
   };
 
   /**
@@ -2174,7 +2198,7 @@ export function CarFormDialog({
       </div>
     </div>
   ) : (
-    <div className="flex flex-col gap-2 max-sm:flex-row max-sm:gap-3">
+    <div className="flex flex-col gap-2 max-sm:flex-row max-sm:flex-wrap max-sm:gap-3">
       {currentStep < LAST_STEP ? (
         <Button
           key="next"
@@ -2193,6 +2217,17 @@ export function CarFormDialog({
           className="w-full justify-between max-sm:order-last max-sm:w-auto max-sm:h-12 max-sm:flex-1 max-sm:basis-0 max-sm:min-w-0 max-sm:justify-center"
         >
           Add car <Check className="size-4" />
+        </Button>
+      )}
+      {currentStep === LAST_STEP && onAgain && (
+        <Button
+          type="submit"
+          data-again
+          variant="outline"
+          size="lg"
+          className="w-full justify-between max-sm:order-last max-sm:h-12 max-sm:justify-center"
+        >
+          Add &amp; add another <Plus className="size-4" />
         </Button>
       )}
       <div className="flex gap-2 max-sm:contents">
@@ -2815,9 +2850,9 @@ export function CarFormDialog({
         <IosFormProvider value={iosForm}>
           <form
             onSubmit={(e) => void handleSubmit(e)}
-            // On a phone the form reaches 12px into the dialog's padding and takes it back as its own, so
-            // the buttons' shadows and glow are drawn inside it instead of cut off at its edge.
-            className="flex min-h-0 w-full min-w-0 max-w-full flex-1 flex-col overflow-x-hidden max-sm:-mx-3 max-sm:w-[calc(100%+1.5rem)] max-sm:max-w-none max-sm:px-3"
+            // The form reaches into the dialog's padding and takes it back as its own, so the buttons'
+            // shadows and glow are drawn inside it instead of cut off at its edge.
+            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden max-sm:-mx-3 max-sm:w-[calc(100%+1.5rem)] max-sm:px-3 sm:-mx-5 sm:-mb-5 sm:w-[calc(100%+2.5rem)] sm:px-5 sm:pb-5"
           >
             <EditorShell
               title={mode === "add" ? "Add a car" : "Update car"}
