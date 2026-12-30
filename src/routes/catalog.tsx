@@ -1,7 +1,7 @@
 import { IosGroup, IosPicker, IosRow } from "@/components/ios-field";
 import { Switch } from "@/components/ui/switch";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import {
   ArrowUpDown,
   BadgeCheck,
@@ -52,6 +52,8 @@ import { BlisterTile, CarOverlay } from "@/components/blister-tile";
 import { SyncedBadge, VERIFIED_BY_ADMIN, isVerifiedByAdmin } from "@/components/synced-badge";
 import { CarThumb } from "@/components/car-thumb";
 import { CarFormDialog } from "@/components/car-form-dialog";
+import { BulkAddCarsDialog } from "@/components/bulk-add-cars-dialog";
+import { Pickable, SelectionBar } from "@/components/selection";
 import { QuickAddDialog } from "@/components/quick-add-dialog";
 import { CatalogCarDetails } from "@/components/car-details-drawer";
 import { CatalogFormDialog } from "@/components/catalog-form-dialog";
@@ -549,6 +551,61 @@ function CatalogPage() {
   const matches = (c: CatalogCar, f: Filters, ...skip: (FilterKey | undefined)[]) =>
     FILTERS.every((d) => skip.includes(d.key) || f[d.key] === "all" || d.get(c) === f[d.key]);
 
+  // Several castings ticked, to add to the collection in one table.
+  const [selecting, setSelecting] = useState(false);
+  const [chosen, setChosen] = useState<string[]>([]);
+  // What the table was opened with. It must keep its identity while the dialog is up.
+  const [batch, setBatch] = useState<ComponentProps<typeof BulkAddCarsDialog>["scanned"]>();
+  const stopSelecting = () => {
+    setSelecting(false);
+    setChosen([]);
+  };
+  // A multipack's cars are listed on the full form, so it is added on its own.
+  const pick = (c: CatalogCar) => {
+    if (c.is_multipack) return toast.info("Add a multipack on its own, so its cars come with it");
+    setChosen((p) => (p.includes(c.car_id) ? p.filter((id) => id !== c.car_id) : [...p, c.car_id]));
+  };
+  const open = (c: CatalogCar) => (selecting ? pick(c) : setViewing(c));
+  const pickable = (c: CatalogCar) => ({
+    on: selecting && !c.is_multipack,
+    ticked: chosen.includes(c.car_id),
+    label: `Select ${c.name || `${c.make} ${c.model}`}`,
+    onTick: () => pick(c),
+    // Where the plus sits otherwise: the top corners carry Owned, Suggested and PO.
+    tickAt: "bottom-4 right-4",
+  });
+  const addChosen = () =>
+    setBatch(
+      catalog
+        .filter((c) => chosen.includes(c.car_id))
+        .map((c) => {
+          const car = catalogCarToCatalogueCar(c);
+          // Already wished for: that row moves into the collection, not a second one.
+          const wish = mine.find(
+            (m) => isIso(m.status) && m.catalogId?.toUpperCase() === c.car_id.toUpperCase(),
+          );
+          return {
+            ...car,
+            mrp: car.mrp ? String(car.mrp) : "",
+            expectedDate: c.expected_date || "",
+            status: isPreOrder(c) ? "PO" : "In Hand",
+            isoId: wish?.id,
+            // The entry it was ticked from, rather than the closest description.
+            base: {
+              catalogId: c.car_id,
+              make: car.make,
+              model: car.model,
+              variant: car.variant,
+              colour: car.colour,
+              assortment: car.assortment,
+              imageUrl: car.imageUrl,
+              rarity: car.rarity,
+              chase: car.chase,
+            },
+          } as NonNullable<typeof batch>[number];
+        }),
+    );
+
   // What For You is showing at the top: the list below does not repeat it.
   const [picked, setPicked] = useState<string[]>([]);
   // Only the first row of the grid is suggested: as many as it has columns (see BLISTER_GRID_COLS).
@@ -759,46 +816,51 @@ function CatalogPage() {
         {list.map((c) => {
           const cid = c.car_id.toUpperCase();
           return (
-            <div key={c.car_id} className="relative h-full">
-              <BlisterTile
-                car={asCar(c)}
-                onOpen={() => setViewing(c)}
-                caption={
-                  myIso.has(cid) ? (
-                    "Wishlist"
-                  ) : owned.has(cid) ? (
-                    "Owned"
-                  ) : suggested.includes(c.car_id) ? (
-                    <>
-                      <Sparkles className="size-3 fill-amber-400 text-amber-400" />
-                      Suggested
-                    </>
-                  ) : undefined
-                }
-                synced={Boolean(c.synced_at)}
-                syncedSource={c.synced_source}
-                pack={c.is_multipack ? packLabel(c) : undefined}
-                overlay={<CarOverlay car={asCar(c)} brandOnly noAssortment padRight />}
-                foot={false}
-              />
-              <AddPlus onClick={() => startAdd(c)} className="absolute bottom-3 right-3" />
-            </div>
+            <Pickable key={c.car_id} {...pickable(c)}>
+              <div className="relative h-full">
+                <BlisterTile
+                  car={asCar(c)}
+                  onOpen={() => open(c)}
+                  caption={
+                    myIso.has(cid) ? (
+                      "Wishlist"
+                    ) : owned.has(cid) ? (
+                      "Owned"
+                    ) : suggested.includes(c.car_id) ? (
+                      <>
+                        <Sparkles className="size-3 fill-amber-400 text-amber-400" />
+                        Suggested
+                      </>
+                    ) : undefined
+                  }
+                  synced={Boolean(c.synced_at)}
+                  syncedSource={c.synced_source}
+                  pack={c.is_multipack ? packLabel(c) : undefined}
+                  overlay={<CarOverlay car={asCar(c)} brandOnly noAssortment padRight />}
+                  foot={false}
+                />
+                {!selecting && (
+                  <AddPlus onClick={() => startAdd(c)} className="absolute bottom-3 right-3" />
+                )}
+              </div>
+            </Pickable>
           );
         })}
       </div>
     ) : (
       <div className={GRID_COLS}>
         {list.map((c) => (
-          <CatalogCard
-            key={c.car_id}
-            c={c}
-            owned={owned.has(c.car_id.toUpperCase())}
-            preordered={preordered.has(c.car_id.toUpperCase())}
-            isIso={myIso.has(c.car_id.toUpperCase())}
-            onOpen={() => setViewing(c)}
-            onAdd={() => startAdd(c)}
-            group={siblings.get(c.car_id)}
-          />
+          <Pickable key={c.car_id} {...pickable(c)}>
+            <CatalogCard
+              c={c}
+              owned={owned.has(c.car_id.toUpperCase())}
+              preordered={preordered.has(c.car_id.toUpperCase())}
+              isIso={myIso.has(c.car_id.toUpperCase())}
+              onOpen={() => open(c)}
+              onAdd={selecting ? undefined : () => startAdd(c)}
+              group={siblings.get(c.car_id)}
+            />
+          </Pickable>
         ))}
       </div>
     );
@@ -893,6 +955,16 @@ function CatalogPage() {
             : `box${leads.length === 1 ? "" : "es"}`
         } · tap one to add it to your collection`}
       >
+        <Button
+          size="sm"
+          variant="outline"
+          className="gap-1.5"
+          aria-pressed={selecting}
+          onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+        >
+          <Check className="size-4" />
+          {selecting ? "Done" : "Select"}
+        </Button>
         {isAdmin && (
           <>
             {/* The catalogue's upkeep, out of the way of New casting. */}
@@ -1233,6 +1305,32 @@ function CatalogPage() {
         }}
       />
 
+      {selecting && (
+        <SelectionBar label="Selected castings">
+          <span className="font-semibold tabular-nums">{chosen.length} selected</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={!chosen.length}
+            onClick={() => setChosen([])}
+          >
+            Clear
+          </Button>
+          <Button type="button" size="sm" disabled={!chosen.length} onClick={addChosen}>
+            Add to collection
+          </Button>
+        </SelectionBar>
+      )}
+      {batch && (
+        <BulkAddCarsDialog
+          open
+          onOpenChange={(v) => !v && setBatch(undefined)}
+          scanned={batch}
+          onSaved={stopSelecting}
+        />
+      )}
+
       <CarFormDialog
         open={adding !== null}
         onOpenChange={(v) => {
@@ -1464,7 +1562,8 @@ function CatalogCard({
   preordered?: boolean;
   isIso: boolean;
   onOpen: () => void;
-  onAdd: () => void;
+  /** Absent while cars are being ticked. */
+  onAdd?: () => void;
   /** Every box this casting was sold in, when there is more than one. */
   group?: CastingGroup;
 }) {
@@ -1529,12 +1628,14 @@ function CatalogCard({
         />
         {/* Over the bottom of the photograph, full length: the picture fills the
             whole card, the button sits on it. */}
-        <div className="absolute inset-x-2 bottom-2">
-          <Button type="button" size="sm" onClick={onAdd} className="h-8 w-full gap-1.5 text-xs">
-            <Plus className="size-3.5" />
-            Add
-          </Button>
-        </div>
+        {onAdd && (
+          <div className="absolute inset-x-2 bottom-2">
+            <Button type="button" size="sm" onClick={onAdd} className="h-8 w-full gap-1.5 text-xs">
+              <Plus className="size-3.5" />
+              Add
+            </Button>
+          </div>
+        )}
       </div>
     </article>
   );

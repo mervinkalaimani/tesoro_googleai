@@ -406,14 +406,19 @@ function rowFromScan(
       | "assortment"
       | "size"
       | "mrp"
-      | "expectedDate",
+      | "expectedDate"
+      | "status"
+      | "isoId",
       string
     >
-  >,
+  > & { base?: Partial<Diecast> },
 ): Row {
   return {
     ...blankRow(),
     pack: c.pack || undefined,
+    isoId: c.isoId,
+    base: c.base,
+    status: c.status,
     make: c.make || "",
     model: c.model || "",
     variant: c.variant || "",
@@ -552,8 +557,14 @@ export function BulkAddCarsDialog({
     if (scanned?.length) {
       // Who sold them, and when, is the same for the lot; what each one cost is
       // not, so cost and MRP stay per car.
-      setSharedKeys(new Set<FieldKey>(["seller", "status", "orderDate"]));
-      setShared(defaultShared());
+      // One status for the lot unless the cars arrive with different ones.
+      const statuses = new Set(scanned.map((c) => c.status || "In Hand"));
+      setSharedKeys(
+        new Set<FieldKey>(
+          statuses.size > 1 ? ["seller", "orderDate"] : ["seller", "status", "orderDate"],
+        ),
+      );
+      setShared({ ...defaultShared(), status: statuses.size > 1 ? "In Hand" : [...statuses][0] });
       const fromScan = scanned.map(rowFromScan);
       setRows(fromScan);
       setPackPrices({});
@@ -975,6 +986,14 @@ export function BulkAddCarsDialog({
       date: isInHand(status) ? r.base?.date || orderDate : "",
       month: isInHand(status) ? r.base?.month || month || base.month : "",
     };
+    // Retyped into a different casting in the table: it is no longer that catalogue entry.
+    if (
+      r.base?.catalogId &&
+      (["make", "model", "variant", "colour", "assortment"] as const).some(
+        (k) => (r.base?.[k] ?? "").trim() !== car[k],
+      )
+    )
+      car.catalogId = "";
     // A file's display name stands unless the row was renamed here.
     const renamed = (["make", "model", "variant", "year"] as const).some(
       (k) => (r.base?.[k] ?? "") !== car[k],

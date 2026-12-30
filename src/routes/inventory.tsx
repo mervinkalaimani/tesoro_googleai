@@ -8,7 +8,7 @@ import { useCatalog } from "@/lib/catalog-store";
 import { applyCatalogToCar } from "@/lib/catalog-sync";
 import { useCarsActions } from "@/lib/cars-store";
 import { toast } from "sonner";
-import { SelectionBar, Tick } from "@/components/selection";
+import { Pickable, SelectionBar, Tick } from "@/components/selection";
 import { ShippingBatchDialog } from "@/components/shipping-batch-dialog";
 import { isPackMember, packMemberIds, packSizes } from "@/lib/pack";
 import { FilterChipDropdown, ToggleChip } from "@/components/filter-chips";
@@ -276,34 +276,6 @@ export function InventoryCard({
         </div>
       </div>
     </article>
-  );
-}
-
-/** While picking, a card carries a tick and a ring. Otherwise it is left exactly as it was. */
-function Pickable({
-  on,
-  ticked,
-  label,
-  onTick,
-  children,
-}: {
-  on: boolean;
-  ticked: boolean;
-  label: string;
-  onTick: () => void;
-  children: ReactNode;
-}) {
-  if (!on) return <>{children}</>;
-  return (
-    <div className={cn("relative grid min-w-0 rounded-3xl", ticked && "ring-2 ring-primary")}>
-      {children}
-      <Tick
-        label={label}
-        ticked={ticked}
-        onTick={onTick}
-        className="!absolute left-3 top-3 z-10 drop-shadow-md [&>input]:size-5 [&>input]:[color-scheme:light]"
-      />
-    </div>
   );
 }
 
